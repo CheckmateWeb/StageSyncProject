@@ -11,7 +11,8 @@ namespace StageSync.Models.Tables
         public TimeSpan startTime { get; set; }
         public TimeSpan endTime { get; set; }
         public string status { get; set; }
-        public DateTime updatedAt { get; set; }
-        public DateTime createdAt { get; set; }
+        public int? statusID { get; set; }
+        public DateTime? updatedAt { get; set; }
+        public DateTime? createdAt { get; set; }
     }
 }
