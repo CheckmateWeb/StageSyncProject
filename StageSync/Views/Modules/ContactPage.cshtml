@@ -3,6 +3,10 @@
 }
 
 <div class=" hero-container bg-login" ng-init="loadPublicCms('Contact')" style="padding-top: 40px; padding-bottom: 50px;">
+    <div class="ss-cms-media" ng-if="publicCmsByPage.Contact['page-image'] || publicCmsByPage.Contact['page-video']" aria-hidden="true">
+        <img ng-if="publicCmsByPage.Contact['page-image']" ng-src="{{publicCmsByPage.Contact['page-image']}}" alt="" />
+        <video ng-if="publicCmsByPage.Contact['page-video']" ng-src="{{publicCmsByPage.Contact['page-video']}}" ng-attr-poster="{{publicCmsByPage.Contact['page-image']}}" autoplay muted loop playsinline></video>
+    </div>
 
     <div class="row" style="margin-bottom: 0;">
         <div class="col s12 m10 l11 offset-m1 offset-l2" style="max-width: 500px; margin: 0 auto; float: none;">

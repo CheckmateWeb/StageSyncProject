@@ -4,6 +4,10 @@
 }
 
 <div class="hero-container bg-home" ng-init="loadPublicCms('Home')">
+    <div class="ss-cms-media" ng-if="publicCmsByPage.Home['hero-image'] || publicCmsByPage.Home['hero-video']" aria-hidden="true">
+        <img ng-if="publicCmsByPage.Home['hero-image']" ng-src="{{publicCmsByPage.Home['hero-image']}}" alt="" />
+        <video ng-if="publicCmsByPage.Home['hero-video']" ng-src="{{publicCmsByPage.Home['hero-video']}}" ng-attr-poster="{{publicCmsByPage.Home['hero-image']}}" autoplay muted loop playsinline></video>
+    </div>
     <p class="ss-hero-kicker">WELCOME TO STAGESYNC</p>
     <h1 class="hero-title" ng-bind="publicCmsByPage.Home['hero-headline'] || 'Book the stage. Own the show.'">Book the stage.<br />Own the show.</h1>
     <p class="ss-hero-description" ng-bind="publicCmsByPage.Home['hero-description'] || 'Reserve a stage, coordinate your crew, and keep every booking in one place.'">Reserve a stage, coordinate your crew, and keep every booking in one place.</p>
@@ -21,7 +25,7 @@
         <article><span>03</span><h3>Get ready for showtime</h3><p>Coordinate your confirmed booking with the stage team.</p></article>
     </div>
 </section>
-<section class="ss-home-steps" ng-init="loadPublishedAnnouncements()" ng-if="publicAnnouncements.length">
+<section class="ss-home-steps" ng-init="loadPublishedAnnouncements()" ng-show="publicAnnouncements.length" ng-cloak>
     <p class="ss-kicker">STAGESYNC UPDATES</p><h2>Announcements</h2>
     <div class="ss-step-grid"><article ng-repeat="item in publicAnnouncements track by item.announcementID"><span>{{item.createdAt | date:'mediumDate'}}</span><h3>{{item.title}}</h3><p>{{item.message}}</p></article></div>
 </section>

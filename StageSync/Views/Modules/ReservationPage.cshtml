@@ -78,7 +78,8 @@
                         <div><dt>Duration</dt><dd>{{selectedSchedule() ? (scheduleDuration() | number:2) + ' hours' : '--'}}</dd></div>
                         <div><dt>Attendees</dt><dd>{{reservation.attendees || '--'}}</dd></div>
                     </dl>
-                    <div class="summary-total"><span>Estimated rental cost</span><strong>{{selectedSchedule() && selectedStage() ? (estimatedReservationCost() | currency:'&#8369;':2) : '--'}}</strong></div>
+                    <div class="summary-total" aria-live="polite"><span>Estimated rental cost</span><strong>{{selectedSchedule() && !hasReservationEstimate() ? 'Unavailable' : (estimatedReservationCost() | currency:'&#8369;':2)}}</strong></div>
+                    <p class="reservation-cost-help" ng-if="!hasReservationEstimate()">{{selectedSchedule() ? 'The estimate is unavailable for this time slot. Choose another slot.' : 'Select a stage and time slot to calculate the estimate.'}}</p>
                     <p class="reservation-approval-note">Your reservation is subject to administrator approval.</p>
                 </article>
             </aside>
@@ -157,6 +158,7 @@
     .summary-list dd { margin: 0; color: #142238; font-weight: 700; text-align: right; }
     .summary-total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 18px; color: #142238; }
     .summary-total strong { color: #c44d18; font: 800 1.35rem 'Syne', sans-serif; text-align: right; }
+    .reservation-cost-help { margin: 6px 0 0; color: #64748b; font-size: .8rem; }
     .reservation-approval-note { margin: 18px 0 0; padding: 12px; border-radius: 8px; background: #fff5ed; color: #8f3d17; font-size: .85rem; }
     .my-reservations-card { margin-top: 18px; }
     .reservations-heading, .reservation-tools { display: flex; align-items: center; justify-content: space-between; gap: 14px; }

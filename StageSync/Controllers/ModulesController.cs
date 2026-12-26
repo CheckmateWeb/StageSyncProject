@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Globalization;
 using System.Collections.Generic;
+using System.IO;
 using System.Web;
 using System.Web.Helpers;
 using System.Web.Mvc;
@@ -506,9 +507,9 @@ namespace StageSync.Controllers
         {
             switch ((pageName ?? "").Trim())
             {
-                case "Home": return new[] { "hero-headline", "hero-description", "hero-cta" };
-                case "About": return new[] { "overview" };
-                case "Contact": return new[] { "support-email", "hotline", "location" };
+                case "Home": return new[] { "hero-headline", "hero-description", "hero-cta", "hero-image", "hero-video" };
+                case "About": return new[] { "overview", "page-image", "page-video" };
+                case "Contact": return new[] { "support-email", "hotline", "location", "page-image", "page-video" };
                 case "Footer": return new[] { "description", "link-label", "link-destination" };
                 default: return null;
             }
@@ -525,8 +526,27 @@ namespace StageSync.Controllers
         }
 
         public sealed class CmsContentRequest { public string pageName { get; set; } public string sectionKey { get; set; } public string contentValue { get; set; } }
+
+        private static bool MatchesCmsMedia(HttpPostedFileBase file, bool image, out string extension)
+        {
+            extension = "";
+            if (file == null || file.ContentLength <= 0 || file.ContentLength > 20 * 1024 * 1024) return false;
+            extension = Path.GetExtension(file.FileName ?? "").ToLowerInvariant();
+            var header = new byte[16];
+            var stream = file.InputStream;
+            if (!stream.CanSeek || stream.Read(header, 0, header.Length) < 12) return false;
+            stream.Position = 0;
+            bool prefix(params byte[] bytes) { return header.Take(bytes.Length).SequenceEqual(bytes); }
+            if (image)
+                return ((extension == ".jpg" || extension == ".jpeg") && prefix(0xff, 0xd8, 0xff)) ||
+                    (extension == ".png" && prefix(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) ||
+                    (extension == ".webp" && Encoding.ASCII.GetString(header, 0, 4) == "RIFF" && Encoding.ASCII.GetString(header, 8, 4) == "WEBP");
+            return (extension == ".mp4" && Encoding.ASCII.GetString(header, 4, 4) == "ftyp") ||
+                (extension == ".webm" && prefix(0x1a, 0x45, 0xdf, 0xa3));
+        }
+
         [HttpPost, ValidateAntiForgeryToken]
-        public ActionResult SaveCmsContent(CmsContentRequest input)
+        public ActionResult SaveCmsContent(CmsContentRequest input, HttpPostedFileBase mediaFile)
         {
             using (var db = new StageSyncContext())
             {
@@ -534,9 +554,33 @@ namespace StageSync.Controllers
                 if (admin == null) return Denied();
                 if (!CanManageAnnouncements(db, admin)) return Forbidden("CMS management requires Admin or Super Admin.");
                 var allowed = input == null ? null : CmsSections(input.pageName);
-                if (allowed == null || String.IsNullOrWhiteSpace(input.sectionKey) || !allowed.Contains(input.sectionKey) ||
-                    String.IsNullOrWhiteSpace(input.contentValue) || input.contentValue.Length > 10000) return JsonFailure(400, "Choose a supported content field and enter text up to 10,000 characters.");
-                var value = input.contentValue.Trim();
+                if (allowed == null || String.IsNullOrWhiteSpace(input.sectionKey) || !allowed.Contains(input.sectionKey))
+                    return JsonFailure(400, "Choose a supported content field.");
+                bool image = input.sectionKey == "hero-image" || input.sectionKey == "page-image";
+                bool video = input.sectionKey == "hero-video" || input.sectionKey == "page-video";
+                bool media = image || video;
+                var value = (input.contentValue ?? "").Trim();
+                string savedPath = null;
+                if (mediaFile != null && mediaFile.ContentLength > 0)
+                {
+                    if (!media || !MatchesCmsMedia(mediaFile, image, out string extension))
+                        return JsonFailure(400, "Choose a JPG, PNG, WebP, MP4 or WebM file up to 20 MB for the selected field.");
+                    var folder = Server.MapPath("~/Content/Media");
+                    Directory.CreateDirectory(folder);
+                    var filename = Guid.NewGuid().ToString("N") + extension;
+                    savedPath = Path.Combine(folder, filename);
+                    mediaFile.SaveAs(savedPath);
+                    value = Url.Content("~/Content/Media/" + filename);
+                }
+                if ((!media && value.Length == 0) || value.Length > 10000)
+                    return JsonFailure(400, "Enter content up to 10,000 characters.");
+                if (media && value.Length > 0)
+                {
+                    bool local = value.StartsWith("/") && !value.StartsWith("//") && !value.Contains("\\") && !value.Any(Char.IsControl);
+                    bool remote = Uri.TryCreate(value, UriKind.Absolute, out Uri mediaUri) && mediaUri.Scheme == Uri.UriSchemeHttps;
+                    if (value.Length > 2048 || (!local && !remote))
+                        return JsonFailure(400, "Enter a local media path or an HTTPS media URL.");
+                }
                 if (input.pageName == "Contact" && input.sectionKey == "support-email" && !new EmailAddressAttribute().IsValid(value)) return JsonFailure(400, "Enter a valid support email address.");
                 if (input.pageName == "Footer" && input.sectionKey == "link-destination" &&
                     !Url.IsLocalUrl(value) && !(Uri.TryCreate(value, UriKind.Absolute, out Uri destination) && (destination.Scheme == Uri.UriSchemeHttp || destination.Scheme == Uri.UriSchemeHttps)))
@@ -547,9 +591,14 @@ namespace StageSync.Controllers
                     item = new TblCmsContentsModel { pageName = input.pageName, sectionKey = input.sectionKey, contentType = "Text", createdAt = DateTime.UtcNow };
                     db.tbl_cms_contents.Add(item);
                 }
-                item.contentValue = value; item.contentType = "Text"; item.updatedBy = admin.adminID; item.updatedAt = DateTime.UtcNow;
-                db.SaveChanges();
-                return Json(new { message = "CMS content saved." });
+                item.contentValue = value; item.contentType = image ? "Image" : video ? "Video" : "Text"; item.updatedBy = admin.adminID; item.updatedAt = DateTime.UtcNow;
+                try { db.SaveChanges(); }
+                catch
+                {
+                    if (savedPath != null && System.IO.File.Exists(savedPath)) System.IO.File.Delete(savedPath);
+                    throw;
+                }
+                return Json(new { message = "CMS content saved.", contentValue = value });
             }
         }
 

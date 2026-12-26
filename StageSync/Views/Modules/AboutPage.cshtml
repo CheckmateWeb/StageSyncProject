@@ -3,6 +3,10 @@
 }
 
 <div class=" hero-container bg-about" ng-init="loadPublicCms('About')" style="padding-top: 40px; padding-bottom: 50px;">
+    <div class="ss-cms-media" ng-if="publicCmsByPage.About['page-image'] || publicCmsByPage.About['page-video']" aria-hidden="true">
+        <img ng-if="publicCmsByPage.About['page-image']" ng-src="{{publicCmsByPage.About['page-image']}}" alt="" />
+        <video ng-if="publicCmsByPage.About['page-video']" ng-src="{{publicCmsByPage.About['page-video']}}" ng-attr-poster="{{publicCmsByPage.About['page-image']}}" autoplay muted loop playsinline></video>
+    </div>
 
     <!-- Header banner -->
     <div class="row">

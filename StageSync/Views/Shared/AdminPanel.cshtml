@@ -9,7 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@ViewBag.Title</title>
     <link rel="stylesheet" href="@Url.Content("~/Content/StageSyncTokens.css")" />
-    <link rel="stylesheet" href="@Url.Content("~/Content/AdminPanel.css")" />
+    <link rel="stylesheet" href="@Url.Content("~/Content/AdminPanel.css")?v=6" />
 </head>
 <body>
     @Html.AntiForgeryToken()
@@ -23,7 +23,7 @@
     <header class="console-header">
         <div class="console-brand">
             <img src="@Url.Content("~/Content/Images/stagesync-logo.png")" alt="" />
-            <strong>StageSync</strong><span class="tag">Admin panel</span>
+            <strong>StageSync</strong>
         </div>
         <div class="header-meta"><span class="tag" id="admin-role-tag">Administrator</span><button type="button" class="secondary" id="admin-signout">Sign out</button></div>
     </header>
@@ -33,6 +33,8 @@
                 <img src="@Url.Content("~/Content/Images/stagesync-logo.png")" alt="" />
                 <div><b>StageSync</b><small>Reservation management</small></div>
             </div>
+            <details class="admin-nav-disclosure" open>
+            <summary>Admin navigation</summary>
             <nav aria-label="Admin sections">
                 <a href="#dashboard"><svg class="icon"><use href="#icon-grid" /></svg>Dashboard</a>
                 <a href="#reservations"><svg class="icon"><use href="#icon-calendar" /></svg>Reservation System</a>
@@ -42,6 +44,7 @@
                 <a href="#performers"><svg class="icon"><use href="#icon-grid" /></svg>Performers</a>
                 <a href="#system"><svg class="icon"><use href="#icon-system" /></svg>System &amp; Admin Access</a>
             </nav>
+            </details>
             <div class="profile"><span class="avatar">SS</span><div><b id="sidebar-admin-name">Administrator</b><small id="sidebar-admin-role">Admin</small></div></div>
         </aside>
         <main class="workspace">
@@ -55,9 +58,10 @@
                     <article class="card"><small>Approved booking estimate</small><strong id="booking-estimate">-</strong><span class="tag">Not verified as paid</span></article>
                     <article class="card"><small>Pending reservations</small><strong id="pending-count">-</strong><span class="tag">Awaiting review</span></article>
                 </div>
-                <div class="charts">
-                    <article class="card"><h2>Weekly Booking Trend</h2><p>Bookings created by week over the latest eight weeks</p><p id="weekly-state" class="chart-state" role="status">Loading booking history...</p><div id="weekly-chart" class="booking-chart"></div></article>
-                    <article class="card"><h2>Booking Estimate Breakdown</h2><p>Approved estimated rental value by stage</p><p id="estimate-state" class="chart-state" role="status">Loading estimate data...</p><div id="estimate-breakdown" class="estimate-breakdown"></div></article>
+                <div class="charts dashboard-charts">
+                    <article class="card"><h2>Weekly Booking Trend</h2><p>Bookings created over the last eight weeks</p><p id="weekly-state" class="chart-state" role="status">Loading booking history...</p><div id="weekly-chart" class="booking-chart"></div></article>
+                    <article class="card"><h2>Estimate Share by Stage</h2><p>Approved booking estimates</p><p id="estimate-state" class="chart-state" role="status">Loading estimate data...</p><div id="estimate-breakdown" class="estimate-breakdown"></div></article>
+                    <article class="card"><h2>Reservations by Status</h2><p>All reservation requests</p><div id="stage-bar-chart" class="stage-bar-chart">Loading reservations...</div></article>
                 </div>
                 <article class="card"><div class="card-head"><h2>Recent Reservations</h2><a class="text-link" href="#reservations">View reservations</a></div>
                     <div class="table-wrap"><table><thead><tr><th>ID</th><th>Performer</th><th>Event</th><th>Stage</th><th>Date and time</th><th>Status</th></tr></thead><tbody id="recent-reservation-rows"><tr><td colspan="6">Loading reservations...</td></tr></tbody></table></div>
@@ -114,10 +118,10 @@
                 <article class="card"><h2>Past and Closed Requests</h2><p>Completed approved rentals, rejected or cancelled requests, and expired pending requests</p><div class="table-wrap"><table><thead><tr><th>ID</th><th>Performer</th><th>Event</th><th>Stage</th><th>Date and time</th><th>Status</th></tr></thead><tbody id="past-rental-rows"></tbody></table></div></article>
             </section>
             <section class="screen" id="rates">
-                <div class="section-head"><div><span class="eyebrow">Pricing</span><h1>Stage Rates <em>Management</em></h1><p>Database hourly rates and stage schedule availability.</p></div><button type="button" class="secondary" id="refresh-stages">Refresh</button></div>
-                <p id="stage-state" role="status" aria-live="polite">Loading stages…</p>
-                <div class="table-wrap"><table><thead><tr><th>ID</th><th>Stage</th><th>Capacity</th><th>Rate per hour</th><th>Status</th><th>Update rate</th></tr></thead><tbody id="stage-rows"></tbody></table></div>
-                <article class="card"><h2>Add available or blocked schedule</h2>
+                <div class="section-head"><div><span class="eyebrow">Pricing</span><h1>Stage Rates <em>Management</em></h1><p>Manage hourly rates and stage availability.</p></div><button type="button" class="secondary" id="refresh-stages">Refresh</button></div>
+                <article class="card rates-card"><div class="rates-card-heading"><div><h2>Stage pricing</h2><p>Set the hourly rate for each stage.</p></div><p id="stage-state" role="status" aria-live="polite">Loading stages…</p></div>
+                <div class="table-wrap"><table><thead><tr><th>ID</th><th>Stage</th><th>Capacity</th><th>Rate per hour</th><th>Status</th><th>Update rate</th></tr></thead><tbody id="stage-rows"></tbody></table></div></article>
+                <article class="card schedule-card"><h2>Add stage schedule</h2><p>Publish an available time slot or block a period.</p>
                     <div class="schedule-form-grid">
                         <div><label class="field-label" for="schedule-stage">Stage</label><select id="schedule-stage"></select></div>
                         <div><label class="field-label" for="schedule-date">Date</label><input id="schedule-date" type="date" /></div>
@@ -125,15 +129,15 @@
                         <div><label class="field-label" for="schedule-end">End time</label><input id="schedule-end" type="time" /></div>
                         <div><label class="field-label" for="schedule-status">Schedule status</label><select id="schedule-status"><option>Available</option><option>Blocked</option></select></div>
                     </div>
-                    <button type="button" class="primary" id="save-schedule">Save schedule</button><p id="schedule-save-state" role="status"></p>
+                    <div class="schedule-actions"><button type="button" class="primary" id="save-schedule">Save schedule</button><p id="schedule-save-state" role="status"></p></div>
                 </article>
-                <article class="card"><div class="card-head"><div><h2>Stage Schedules</h2><p>Schedule rows loaded from the database</p></div><button type="button" class="secondary" id="refresh-schedules">Refresh</button></div>
+                <article class="card"><div class="card-head"><div><h2>Stage Schedules</h2></div><button type="button" class="secondary" id="refresh-schedules">Refresh</button></div>
                     <div class="filters"><div><label class="field-label" for="schedule-filter-stage">Stage</label><select id="schedule-filter-stage"><option value="">All stages</option></select></div><div><label class="field-label" for="schedule-filter-status">Status</label><select id="schedule-filter-status"><option value="">All statuses</option><option>Available</option><option>Blocked</option><option>Booked</option></select></div><div><label class="field-label" for="schedule-filter-date">Date</label><input id="schedule-filter-date" type="date" /></div></div>
                     <p id="schedule-list-state" role="status">Loading schedules...</p><div class="table-wrap"><table><thead><tr><th>Stage</th><th>Date</th><th>Start</th><th>End</th><th>Status</th></tr></thead><tbody id="schedule-rows"></tbody></table></div>
                 </article>
             </section>
             <section class="screen" id="cms">
-                <div class="section-head"><div><span class="eyebrow">Website</span><h1>Content Management <em>(CMS)</em></h1><p>Text content saved to the existing CMS table and displayed as encoded text.</p></div><button type="button" class="primary" id="save-cms">Save current page</button></div>
+                <div class="section-head"><div><span class="eyebrow">Website</span><h1>Content Management</h1><p>Manage public page text and media.</p></div><button type="button" class="primary" id="save-cms">Publish page</button></div>
                 <p id="cms-state" role="status" aria-live="polite">Loading CMS content...</p>
                 <div class="editor">
                     <input type="radio" name="cms-tab" id="cms-home" checked /><label for="cms-home">Home</label>
@@ -144,20 +148,28 @@
                         <label class="field-label" for="hero-headline">Hero headline</label><input id="hero-headline" maxlength="10000" placeholder="Headline" />
                         <label class="field-label" for="hero-description">Hero description</label><textarea id="hero-description" maxlength="10000" rows="4" placeholder="Description"></textarea>
                         <label class="field-label" for="hero-cta">CTA label</label><input id="hero-cta" maxlength="10000" placeholder="Button label" />
-                        <img class="hero-preview" src="@Url.Content("~/Content/Images/concert_bg.jpeg")" alt="Concert background" />
+                        <label class="field-label" for="hero-image">Hero image URL</label><input id="hero-image" placeholder="HTTPS URL or local path" />
+                        <input id="hero-image-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload hero image" />
+                        <label class="field-label" for="hero-video">Hero video URL</label><input id="hero-video" placeholder="HTTPS URL or local path" />
+                        <input id="hero-video-file" type="file" accept="video/mp4,video/webm" aria-label="Upload hero video" />
                     </div>
-                    <div class="editor-page about-editor card"><h2>About Page</h2><label class="field-label" for="about-overview">System overview</label><textarea id="about-overview" maxlength="10000" rows="5"></textarea></div>
+                    <div class="editor-page about-editor card"><h2>About Page</h2><label class="field-label" for="about-overview">System overview</label><textarea id="about-overview" maxlength="10000" rows="5"></textarea>
+                        <label class="field-label" for="about-image">Background image URL</label><input id="about-image" placeholder="HTTPS URL or local path" /><input id="about-image-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload About image" />
+                        <label class="field-label" for="about-video">Background video URL</label><input id="about-video" placeholder="HTTPS URL or local path" /><input id="about-video-file" type="file" accept="video/mp4,video/webm" aria-label="Upload About video" />
+                    </div>
                     <div class="editor-page contact-editor card"><h2>Contact Page</h2>
                         <label class="field-label" for="contact-email">Support email</label><input id="contact-email" type="email" maxlength="10000" />
                         <label class="field-label" for="contact-hotline">Hotline</label><input id="contact-hotline" type="tel" maxlength="10000" />
                         <label class="field-label" for="contact-location">Control room</label><input id="contact-location" maxlength="10000" />
+                        <label class="field-label" for="contact-image">Background image URL</label><input id="contact-image" placeholder="HTTPS URL or local path" /><input id="contact-image-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload Contact image" />
+                        <label class="field-label" for="contact-video">Background video URL</label><input id="contact-video" placeholder="HTTPS URL or local path" /><input id="contact-video-file" type="file" accept="video/mp4,video/webm" aria-label="Upload Contact video" />
                     </div>
                     <div class="editor-page footer-editor card"><h2>Global Footer</h2><label class="field-label" for="footer-description">Description</label><textarea id="footer-description" maxlength="10000" rows="3"></textarea>
                         <label class="field-label" for="footer-link">Link label</label><input id="footer-link" maxlength="10000" />
                         <label class="field-label" for="footer-destination">Link destination</label><input id="footer-destination" maxlength="10000" />
                     </div>
                 </div>
-                <p class="preview-note">Images and rich text are not stored in the current CMS schema.</p>
+                <p class="media-help">Images: JPG, PNG, WebP. Videos: MP4, WebM. Maximum upload 20 MB. A video takes priority over the image.</p>
             </section>
             <section class="screen" id="system">
                 <div class="section-head"><div><span class="eyebrow">Administration</span><h1>System &amp; <em>Admin Access</em></h1><p>Administrator accounts, roles, and non-sensitive system information.</p></div><button type="button" class="secondary" id="refresh-admins">Refresh</button></div>
@@ -175,7 +187,7 @@
         </main>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="@Url.Content("~/Scripts/StageSyncScripts/AdminPanel.js")"
+    <script src="@Url.Content("~/Scripts/StageSyncScripts/AdminPanel.js")?v=6"
             data-performers="@Url.Action("GetAccounts", "Modules")"
             data-dashboard="@Url.Action("AdminDashboardSummary", "Modules")"
             data-announcements="@Url.Action("AdminAnnouncements", "Modules")"

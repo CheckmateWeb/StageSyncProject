@@ -118,31 +118,79 @@
 
     function pStatusMessage(status) { return status === "Active" ? "Performer activated successfully." : "Performer deactivated successfully."; }
 
+    function chartNumber(value) {
+        var n = Number(value);
+        return Number.isFinite(n) ? Math.max(0, n) : 0;
+    }
+    function chartSvg(tag, attributes) {
+        var node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+        Object.keys(attributes).forEach(function (key) { node.setAttribute(key, attributes[key]); });
+        return node;
+    }
     function renderDashboardCharts(data) {
         var weekly = element("weekly-chart"), trend = data.weeks || [];
         weekly.replaceChildren();
-        if (!trend.length || trend.every(function (w) { return !w.bookings; })) element("weekly-state").textContent = "No booking creation timestamps in this reporting period.";
-        else {
-            element("weekly-state").textContent = "Bookings created by week; weeks without bookings are shown as zero.";
-            var maximum = Math.max.apply(null, trend.map(function (w) { return Number(w.bookings); }).concat([1]));
-            trend.forEach(function (week) {
-                var line = document.createElement("div"), label = document.createElement("span"), track = document.createElement("span"), fill = document.createElement("span"), count = document.createElement("b");
-                line.className = "booking-chart-row"; label.textContent = dateLabel(week.weekStart); track.className = "booking-chart-track"; fill.className = "booking-chart-fill";
-                fill.style.width = (Number(week.bookings) / maximum * 100) + "%"; track.appendChild(fill); count.textContent = week.bookings; line.append(label, track, count); weekly.appendChild(line);
+        element("weekly-state").textContent = trend.some(function (w) { return chartNumber(w.bookings); }) ? "" : "No bookings in this period.";
+        if (trend.length && trend.some(function (w) { return chartNumber(w.bookings); })) {
+            var max = Math.max.apply(null, trend.map(function (w) { return chartNumber(w.bookings); }).concat([1]));
+            var svg = chartSvg("svg", { viewBox: "0 0 600 235", role: "img", "aria-label": "Weekly bookings line chart" });
+            for (var tick = 0; tick <= 4; tick++) {
+                var y = 190 - tick * 42;
+                svg.appendChild(chartSvg("line", { x1: 40, y1: y, x2: 580, y2: y, class: "chart-grid" }));
+                var label = chartSvg("text", { x: 32, y: y + 4, "text-anchor": "end", class: "chart-label" });
+                label.textContent = String(Math.round(max * tick / 4)); svg.appendChild(label);
+            }
+            var points = trend.map(function (week, index) {
+                return [40 + index * 540 / Math.max(1, trend.length - 1), 190 - chartNumber(week.bookings) / max * 168];
             });
+            svg.appendChild(chartSvg("polyline", { points: points.map(function (p) { return p.join(","); }).join(" "), class: "chart-line" }));
+            points.forEach(function (point, index) {
+                var dot = chartSvg("circle", { cx: point[0], cy: point[1], r: 4, class: "chart-dot" });
+                var title = chartSvg("title", {}); title.textContent = dateLabel(trend[index].weekStart) + ": " + trend[index].bookings;
+                dot.appendChild(title); svg.appendChild(dot);
+                var label = chartSvg("text", { x: point[0], y: 216, "text-anchor": index === 0 ? "start" : index === points.length - 1 ? "end" : "middle", class: "chart-label" });
+                label.textContent = dateObject(trend[index].weekStart) ? dateObject(trend[index].weekStart).toLocaleDateString("en-PH", { month: "short", day: "numeric" }) : "";
+                svg.appendChild(label);
+            });
+            weekly.appendChild(svg);
         }
         var breakdown = element("estimate-breakdown"), groups = data.estimateByStage || [];
         breakdown.replaceChildren();
-        if (!groups.length) element("estimate-state").textContent = "No approved booking estimates are recorded.";
-        else {
-            element("estimate-state").textContent = "Approved reservation estimates grouped by stage; no payment records are available.";
-            var high = Math.max.apply(null, groups.map(function (g) { return Number(g.estimate); }).concat([1]));
-            groups.forEach(function (group) {
-                var line = document.createElement("div"), title = document.createElement("div"), track = document.createElement("span"), fill = document.createElement("span"), value = document.createElement("b");
-                line.className = "estimate-row"; title.textContent = group.stageName; value.textContent = money(group.estimate); track.className = "booking-chart-track";
-                fill.className = "booking-chart-fill"; fill.style.width = (Number(group.estimate) / high * 100) + "%"; track.appendChild(fill); line.append(title, track, value); breakdown.appendChild(line);
-            });
-        }
+        var total = groups.reduce(function (sum, g) { return sum + chartNumber(g.estimate); }, 0);
+        element("estimate-state").textContent = total ? "" : "No approved booking estimates.";
+        if (!total) return;
+        var colors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
+        var offset = 0, slices = [], legend = document.createElement("div"), pie = document.createElement("div");
+        legend.className = "pie-legend"; pie.className = "chart-pie"; pie.setAttribute("role", "img"); pie.setAttribute("aria-label", "Estimated value by stage");
+        groups.forEach(function (group, index) {
+            var value = chartNumber(group.estimate), end = offset + value / total * 100, color = colors[index % colors.length];
+            slices.push(color + " " + offset + "% " + end + "%"); offset = end;
+            var item = document.createElement("div"), swatch = document.createElement("span"), label = document.createElement("span");
+            swatch.className = "chart-swatch"; swatch.style.background = color;
+            label.textContent = group.stageName + " · " + Math.round(value / total * 100) + "%";
+            item.append(swatch, label); legend.appendChild(item);
+        });
+        pie.style.background = "conic-gradient(" + slices.join(",") + ")";
+        breakdown.append(pie, legend);
+    }
+    function renderStatusBars(items) {
+        var bars = element("stage-bar-chart");
+        bars.replaceChildren();
+        if (!items.length) { bars.textContent = "No reservation requests."; return; }
+        var counts = new Map();
+        items.forEach(function (item) {
+            var status = item.status || "Unknown";
+            counts.set(status, (counts.get(status) || 0) + 1);
+        });
+        var high = Math.max.apply(null, Array.from(counts.values()));
+        var colors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
+        Array.from(counts.entries()).sort(function (a, b) { return a[0].localeCompare(b[0]); }).forEach(function (entry, index) {
+            var bar = document.createElement("div"), track = document.createElement("span"), fill = document.createElement("span"), caption = document.createElement("span");
+            bar.className = "stage-bar-item"; track.className = "stage-bar-track"; fill.className = "stage-bar-fill";
+            fill.style.height = (entry[1] / high * 100) + "%"; fill.style.background = colors[index % colors.length];
+            caption.textContent = entry[0] + " · " + entry[1];
+            track.appendChild(fill); bar.append(track, caption); bars.appendChild(bar);
+        });
     }
     async function loadDashboard() {
         try {
@@ -222,8 +270,8 @@
     }
     async function loadReservations() {
         element("reservation-state").textContent = "Loading reservations..."; element("reservation-rows").replaceChildren();
-        try { reservations = await getJson(config.reservations); fillPerformerTypes(); showReservations(); }
-        catch (error) { reservations = []; element("reservation-state").textContent = error.message; }
+        try { reservations = await getJson(config.reservations); fillPerformerTypes(); showReservations(); renderStatusBars(reservations); }
+        catch (error) { reservations = []; element("reservation-state").textContent = error.message; element("stage-bar-chart").textContent = "Unable to load reservation statuses."; }
     }
     async function processReservation(item, decision, button) {
         if (processingReservations[item.bookingID]) return;
@@ -263,7 +311,10 @@
                 var action = document.createElement("td"), input = document.createElement("input"), button = document.createElement("button");
                 input.type = "number"; input.min = "0"; input.step = "0.01"; input.value = stage.hourlyRate; input.setAttribute("aria-label", "Hourly rate for " + stage.stageName);
                 button.type = "button"; button.className = "secondary"; button.textContent = "Save rate";
-                button.addEventListener("click", function () { updateStageRate(stage.stageID, input.value, button); }); action.append(input, button); row.appendChild(action); element("stage-rows").appendChild(row);
+                var controls = document.createElement("div"), amount = document.createElement("div"), prefix = document.createElement("span");
+                controls.className = "rate-controls"; amount.className = "rate-amount"; prefix.textContent = "₱"; prefix.setAttribute("aria-hidden", "true");
+                button.addEventListener("click", function () { updateStageRate(stage.stageID, input.value, button); });
+                amount.append(prefix, input); controls.append(amount, button); action.appendChild(controls); row.appendChild(action); element("stage-rows").appendChild(row);
             });
             element("stage-state").textContent = stages.length ? stages.length + " stage(s)." : "No stages configured.";
             await loadSchedules();
@@ -337,10 +388,11 @@
         finally { savingAnnouncement = false; element("save-announcement").disabled = false; }
     }
 
+    var cmsOriginal = {};
     var cmsFields = {
-        Home: [["hero-headline", "hero-headline"], ["hero-description", "hero-description"], ["hero-cta", "hero-cta"]],
-        About: [["about-overview", "overview"]],
-        Contact: [["contact-email", "support-email"], ["contact-hotline", "hotline"], ["contact-location", "location"]],
+        Home: [["hero-headline", "hero-headline"], ["hero-description", "hero-description"], ["hero-cta", "hero-cta"], ["hero-image", "hero-image", true], ["hero-video", "hero-video", true]],
+        About: [["about-overview", "overview"], ["about-image", "page-image", true], ["about-video", "page-video", true]],
+        Contact: [["contact-email", "support-email"], ["contact-hotline", "hotline"], ["contact-location", "location"], ["contact-image", "page-image", true], ["contact-video", "page-video", true]],
         Footer: [["footer-description", "description"], ["footer-link", "link-label"], ["footer-destination", "link-destination"]]
     };
     function currentCmsPage() { var tab = document.querySelector('input[name="cms-tab"]:checked'); return tab ? tab.id.replace("cms-", "").replace(/^./, function (c) { return c.toUpperCase(); }) : "Home"; }
@@ -350,25 +402,46 @@
             var rows = await getJson(config.cmsContents);
             Object.keys(cmsFields).forEach(function (page) { cmsFields[page].forEach(function (field) {
                 var item = rows.find(function (row) { return row.pageName === page && row.sectionKey === field[1]; });
-                if (item && item.contentValue != null) element(field[0]).value = item.contentValue;
+                var value = item && item.contentValue != null ? item.contentValue : "";
+                element(field[0]).value = value;
+                cmsOriginal[field[0]] = value;
             }); });
             element("cms-state").textContent = rows.length ? rows.length + " saved content item(s) loaded." : "No saved CMS values. Current public page content remains the fallback.";
         } catch (error) { element("cms-state").textContent = error.message; }
     }
+    function selectedCmsFile(field) {
+        var input = field[2] && element(field[0] + "-file");
+        return input && input.files.length ? input.files[0] : null;
+    }
+    async function uploadCmsField(page, field, file) {
+        var body = new FormData();
+        body.append("__RequestVerificationToken", token());
+        body.append("pageName", page); body.append("sectionKey", field[1]);
+        body.append("mediaFile", file);
+        var response = await fetch(config.saveCms, { method: "POST", body: body });
+        var data = null;
+        try { data = await response.json(); } catch (_) { }
+        return { ok: response.ok && !!(data && data.message && data.success !== false), data: data, message: data && data.message };
+    }
     async function saveCms() {
         if (savingCms) return;
-        var page = currentCmsPage(), fields = cmsFields[page].filter(function (field) { return element(field[0]).value.trim() !== ""; });
+        var page = currentCmsPage(), fields = cmsFields[page].filter(function (field) {
+            return !!selectedCmsFile(field) || element(field[0]).value.trim() !== "" || (field[2] && !!cmsOriginal[field[0]]);
+        });
         if (!fields.length) { await alertUser("Content required", "Enter content before saving. Empty fields will not overwrite stored content.", "warning"); return; }
-        if (fields.some(function (field) { return element(field[0]).value.length > 10000; })) { await alertUser("Content is too long", "Each content field must be 10,000 characters or fewer.", "warning"); return; }
-        if (!await confirmAction("Publish " + page + " content?", "The saved text will appear on the corresponding public page.", "Publish content")) return;
+        if (fields.some(function (field) { return element(field[0]).value.length > 10000 || (selectedCmsFile(field) && selectedCmsFile(field).size > 20 * 1024 * 1024); })) { await alertUser("Content is too large", "Text is limited to 10,000 characters and files to 20 MB.", "warning"); return; }
+        if (!await confirmAction("Publish " + page + " content?", "The saved content will appear on the corresponding public page.", "Publish content")) return;
         savingCms = true; element("save-cms").disabled = true;
-        showSaving("Publishing " + page + " content", "Saving supported text fields...");
+        showSaving("Publishing " + page + " content", "Saving content and media...");
         try {
             for (var i = 0; i < fields.length; i++) {
-                var result = await postForm(config.saveCms, { pageName: page, sectionKey: fields[i][1], contentValue: element(fields[i][0]).value });
+                var file = selectedCmsFile(fields[i]);
+                var result = file ? await uploadCmsField(page, fields[i], file) :
+                    await postForm(config.saveCms, { pageName: page, sectionKey: fields[i][1], contentValue: element(fields[i][0]).value });
                 if (!result.ok) { element("cms-state").textContent = result.message || "Unable to save " + page + " content. Check supported values and try again."; Swal.close(); await alertUser("Unable to publish content", element("cms-state").textContent, "error"); return; }
+                if (file) { element(fields[i][0]).value = result.data.contentValue; element(fields[i][0] + "-file").value = ""; }
             }
-            element("cms-state").textContent = page + " content saved. Public pages load these values as text.";
+            element("cms-state").textContent = page + " content published.";
             await loadCms(); Swal.close(); await alertUser("Content published", page + " content was saved successfully.", "success");
         } catch (error) {
             Swal.close(); element("cms-state").textContent = "Unable to connect to the server.";
@@ -526,5 +599,14 @@
 
     var today = manilaDate();
     element("report-start").value = today.slice(0, 7) + "-01"; element("report-end").value = today;
+    var adminNav = document.querySelector(".admin-nav-disclosure"), compactNav = window.matchMedia("(max-width: 1024px)");
+    function syncAdminNav() { adminNav.open = !compactNav.matches; }
+    if (adminNav) {
+        syncAdminNav();
+        compactNav.addEventListener("change", syncAdminNav);
+        adminNav.addEventListener("click", function (event) {
+            if (compactNav.matches && event.target.closest("a")) adminNav.open = false;
+        });
+    }
     loadPerformers(); loadDashboard(); loadStages(); loadAnnouncements(); loadReservations(); loadCms(); loadAdminSystem();
 }());

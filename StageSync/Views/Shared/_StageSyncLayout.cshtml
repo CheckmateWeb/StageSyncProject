@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css" />
 
    
-    <link rel="stylesheet" href="~/Content/StageSyncStyle.css?v=12" />
+    <link rel="stylesheet" href="~/Content/StageSyncStyle.css?v=14" />
 </head>
 <body ng-app="StageSyncModule" ng-controller="StageSyncController" ng-cloak>
 
@@ -33,7 +33,7 @@
     <nav class="stagesync-navbar">
         <div class="nav-wrapper container">
             <a href="@Url.Action("HomePage", "Modules")" class="brand-logo">StageSync</a>
-            <ul class="right hide-on-med-and-down">
+            <ul class="right public-desktop-links">
                 <li><a href="@Url.Action("HomePage", "Modules")">Home</a></li>
                 <li><a href="@Url.Action("AboutPage", "Modules")">About</a></li>
                 <li><a href="@Url.Action("ContactPage", "Modules")">Contact</a></li>
@@ -47,6 +47,23 @@
                     <li class="nav-signin-item"><a href="@Url.Action("LoginPage", "Modules")" class="btn waves-effect btn-nav-signin">Sign In</a></li>
                 }
             </ul>
+            <details class="public-mobile-menu">
+                <summary>Menu</summary>
+                <div class="public-mobile-links">
+                    <a href="@Url.Action("HomePage", "Modules")">Home</a>
+                    <a href="@Url.Action("AboutPage", "Modules")">About</a>
+                    <a href="@Url.Action("ContactPage", "Modules")">Contact</a>
+                    @if (Session["StageSyncPerformerID"] != null)
+                    {
+                        <a href="@Url.Action("ReservationPage", "Modules")">Reservations</a>
+                        <a href="#" ng-click="$event.preventDefault(); logout()">Logout</a>
+                    }
+                    else
+                    {
+                        <a href="@Url.Action("LoginPage", "Modules")">Sign In</a>
+                    }
+                </div>
+            </details>
         </div>
     </nav>
 
@@ -102,7 +119,7 @@
     <script src="~/Scripts/angular.min.js"></script>
     <script src="~/Scripts/StageSyncScripts/Module.js"></script>
     <script src="~/Scripts/StageSyncScripts/Service.js"></script>
-    <script src="~/Scripts/StageSyncScripts/Controller.js"></script>
+    <script src="~/Scripts/StageSyncScripts/Controller.js?v=5"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </body>
 </html>

@@ -212,13 +212,26 @@ app.controller("StageSyncController", function ($scope, $q, StageSyncService) {
         };
         $scope.scheduleDuration = function () {
             var slot = $scope.selectedSchedule(); if (!slot) return 0;
-            function minutes(value) { var p = String(value || '').split(':'); return (Number(p[0]) || 0) * 60 + (Number(p[1]) || 0) + (Number(p[2]) || 0) / 60; }
+            function minutes(value) {
+                var match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?$/i.exec(String(value || '').trim());
+                if (!match) return 0;
+                var hours = Number(match[1]);
+                if (match[4]) hours = hours % 12 + (match[4].toUpperCase() === 'PM' ? 12 : 0);
+                return hours * 60 + Number(match[2]) + (Number(match[3]) || 0) / 60;
+            }
             return Math.max(0, (minutes(slot.endTime) - minutes(slot.startTime)) / 60);
         };
-        $scope.estimatedReservationCost = function () { var stage = $scope.selectedStage(); return stage ? Number(stage.hourlyRate) * $scope.scheduleDuration() : 0; };
+        $scope.hasReservationEstimate = function () {
+            var stage = $scope.selectedStage();
+            return !!stage && !!$scope.selectedSchedule() && stage.hourlyRate != null &&
+                Number.isFinite(Number(stage.hourlyRate)) && Number(stage.hourlyRate) >= 0 && $scope.scheduleDuration() > 0;
+        };
+        $scope.estimatedReservationCost = function () {
+            return $scope.hasReservationEstimate() ? Number($scope.selectedStage().hourlyRate) * $scope.scheduleDuration() : 0;
+        };
         $scope.validReservation = function () {
             var stage = $scope.selectedStage();
-            return !!stage && !!$scope.selectedSchedule() && !!($scope.reservation.eventTitle || '').trim() &&
+            return !!stage && $scope.hasReservationEstimate() && !!($scope.reservation.eventTitle || '').trim() &&
                 ($scope.reservation.eventTitle || '').trim().length <= 150 && Number.isInteger($scope.reservation.attendees) &&
                 $scope.reservation.attendees > 0 && $scope.reservation.attendees <= Number(stage.capacity) && !$scope.isSubmittingReservation;
         };
