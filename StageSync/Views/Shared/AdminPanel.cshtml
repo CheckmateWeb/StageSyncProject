@@ -103,8 +103,6 @@
                     <h2>Reservation Requests</h2><p>Pending requests and date availability</p>
                     <label class="field-label" for="reservation-search">Search reservations</label>
                     <input id="reservation-search" type="search" placeholder="Name or reservation ID" />
-                    <label class="field-label" for="performer-filter">Performer type</label>
-                    <select id="performer-filter"><option>All</option><option>Solo Artist</option><option>Band</option><option>DJ</option><option>Instrumentalist</option><option>Production</option></select>
                     <div class="filters reservation-filters"><div><label class="field-label" for="reservation-status-filter">Status</label><select id="reservation-status-filter"><option value="">All statuses</option><option>Pending</option><option>Approved</option><option>Rejected</option><option>Cancelled</option></select></div><div><label class="field-label" for="performer-filter">Performer type</label><select id="performer-filter"><option value="">All performer types</option></select></div></div>
                     <p id="reservation-state" role="status" aria-live="polite">Loading reservations...</p>
                     <div class="table-wrap"><table><thead><tr><th>ID</th><th>Performer</th><th>Type</th><th>Event</th><th>Stage</th><th>Date and time</th><th>Attendees</th><th>Estimate</th><th>Status</th><th>Actions</th></tr></thead><tbody id="reservation-rows"></tbody></table></div>
@@ -118,7 +116,7 @@
             <section class="screen" id="rates">
                 <div class="section-head"><div><span class="eyebrow">Pricing</span><h1>Stage Rates <em>Management</em></h1><p>Database hourly rates and stage schedule availability.</p></div><button type="button" class="secondary" id="refresh-stages">Refresh</button></div>
                 <p id="stage-state" role="status" aria-live="polite">Loading stages…</p>
-                <div class="table-wrap"><table><thead><tr><th>Stage</th><th>Capacity</th><th>Rate per hour</th><th>Status</th><th>Update rate</th></tr></thead><tbody id="stage-rows"></tbody></table></div>
+                <div class="table-wrap"><table><thead><tr><th>ID</th><th>Stage</th><th>Capacity</th><th>Rate per hour</th><th>Status</th><th>Update rate</th></tr></thead><tbody id="stage-rows"></tbody></table></div>
                 <article class="card"><h2>Add available or blocked schedule</h2>
                     <div class="schedule-form-grid">
                         <div><label class="field-label" for="schedule-stage">Stage</label><select id="schedule-stage"></select></div>

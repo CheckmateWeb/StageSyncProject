@@ -2,7 +2,7 @@
     "use strict";
     var config = document.currentScript.dataset;
     var performers = [], reservations = [], schedules = [], administrators = [], adminRoles = [];
-    var savingAnnouncement = false, savingCms = false;
+    var savingAnnouncement = false, savingCms = false, savingSchedule = false, processingReservations = {};
 
     function element(id) { return document.getElementById(id); }
     function token() { var input = document.querySelector('input[name="__RequestVerificationToken"]'); return input ? input.value : ""; }
@@ -41,8 +41,10 @@
         values.__RequestVerificationToken = token();
         var body = new URLSearchParams(values);
         var response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" }, body: body.toString() });
-        var data = null; try { data = await response.json(); } catch (_) { }
-        return { ok: response.ok, status: response.status, data: data };
+        var data = null, message = response.statusText, responseText = await response.text();
+        try { data = responseText ? JSON.parse(responseText) : null; if (data && data.message) message = data.message; }
+        catch (_) { if (responseText) message = responseText; }
+        return { ok: response.ok, status: response.status, data: data, message: message };
     }
 
     function showPerformers() {
@@ -72,9 +74,13 @@
         catch (error) { performers = []; element("performer-state").textContent = error.message; }
     }
     async function setPerformerStatus(id, status) {
-        var result = await postForm(config.performerStatus, { id: id, status: status });
-        if (!result.ok) { element("performer-state").textContent = "Unable to update performer status."; return; }
-        await loadPerformers(); await loadDashboard();
+        element("performer-state").textContent = "Saving performer status...";
+        try {
+            var result = await postForm(config.performerStatus, { id: id, status: status });
+            if (!result.ok) { element("performer-state").textContent = result.message || "Unable to update performer status."; return; }
+            element("performer-state").textContent = result.data.message;
+            await loadPerformers(); await loadDashboard();
+        } catch (error) { element("performer-state").textContent = "Request failed. Check the administrator session and try again."; }
     }
 
     function renderDashboardCharts(data) {
@@ -130,7 +136,8 @@
             var start = bookingDateTime(item, "startTime"), end = bookingDateTime(item, "endTime");
             if (item.status === "Approved" && start && end && start <= now && end > now) active.push(item);
             else if (item.status === "Approved" && start && start > now) upcoming.push(item);
-            else if ((item.status === "Approved" && end && end <= now) || item.status === "Rejected" || item.status === "Cancelled" || (item.status === "Pending" && end && end <= now)) past.push(item);
+            else if ((item.status === "Approved" && end && end <= now) || item.status === "Rejected" || item.status === "Cancelled" ||
+                (item.status === "Pending" && (item.isExpired || (end && end <= now)))) past.push(item);
         });
         function fill(id, rows, isPast) {
             var body = element(id); body.replaceChildren();
@@ -158,9 +165,11 @@
                 dateLabel(item.scheduleDate) + " | " + timeRange(item), item.attendees, money(item.totalAmount)]);
             row.appendChild(statusCell(item.status));
             var actions = document.createElement("td");
+            if (item.isExpired) { var expired = document.createElement("small"); expired.textContent = "Expired — rejection is available."; expired.className = "expired-reservation-note"; actions.appendChild(expired); }
             if (item.status === "Pending") ["Approved", "Rejected"].forEach(function (decision) {
                 var button = document.createElement("button"); button.type = "button"; button.className = decision === "Approved" ? "primary compact-action" : "secondary compact-action"; button.textContent = decision === "Approved" ? "Approve" : "Reject";
-                button.addEventListener("click", function () { processReservation(item, decision); }); actions.appendChild(button);
+                if (decision === "Approved" && item.isExpired) { button.disabled = true; button.title = "Expired reservations cannot be approved."; }
+                button.addEventListener("click", function () { processReservation(item, decision, button); }); actions.appendChild(button);
             });
             row.appendChild(actions); body.appendChild(row);
         });
@@ -181,12 +190,17 @@
         try { reservations = await getJson(config.reservations); fillPerformerTypes(); showReservations(); }
         catch (error) { reservations = []; element("reservation-state").textContent = error.message; }
     }
-    async function processReservation(item, decision) {
+    async function processReservation(item, decision, button) {
+        if (processingReservations[item.bookingID]) return;
         var question = decision === "Approved" ? "Approve this reservation? Check that its stage and time are correct." : "Reject this reservation?";
         if (!window.confirm(question)) return;
         var remarks = decision === "Rejected" ? (window.prompt("Optional feedback for the performer:", item.remarks || "") || "") : "";
-        var result = await postForm(config.processReservation, { id: item.bookingID, decision: decision, remarks: remarks });
-        if (!result.ok) { element("reservation-state").textContent = result.status === 409 ? "The reservation changed or conflicts with an approved booking. Refresh and review it." : "Unable to process this reservation."; return; }
+        processingReservations[item.bookingID] = true; button.disabled = true;
+        element("reservation-state").textContent = "Processing reservation...";
+        var result;
+        try { result = await postForm(config.processReservation, { id: item.bookingID, decision: decision, remarks: remarks }); }
+        catch (error) { element("reservation-state").textContent = "Request failed. Check the administrator session and try again."; processingReservations[item.bookingID] = false; button.disabled = false; return; }
+        if (!result.ok) { element("reservation-state").textContent = result.message || "Unable to process this reservation."; processingReservations[item.bookingID] = false; button.disabled = false; return; }
         element("reservation-state").textContent = "Reservation " + decision.toLowerCase() + ".";
         await loadReservations(); await loadDashboard(); await loadStages(); await loadSchedules();
         if (element("report-start").value && element("report-end").value) await loadReport();
@@ -203,18 +217,22 @@
                 var action = document.createElement("td"), input = document.createElement("input"), button = document.createElement("button");
                 input.type = "number"; input.min = "0"; input.step = "0.01"; input.value = stage.hourlyRate; input.setAttribute("aria-label", "Hourly rate for " + stage.stageName);
                 button.type = "button"; button.className = "secondary"; button.textContent = "Save rate";
-                button.addEventListener("click", function () { updateStageRate(stage.stageID, input.value); }); action.append(input, button); row.appendChild(action); element("stage-rows").appendChild(row);
+                button.addEventListener("click", function () { updateStageRate(stage.stageID, input.value, button); }); action.append(input, button); row.appendChild(action); element("stage-rows").appendChild(row);
             });
             element("stage-state").textContent = stages.length ? stages.length + " stage(s)." : "No stages configured.";
             await loadSchedules();
         } catch (error) { element("stage-state").textContent = error.message; }
     }
-    async function updateStageRate(stageID, value) {
-        var rate = Number(value); if (!Number.isFinite(rate) || rate < 0) { element("stage-state").textContent = "Enter a valid non-negative hourly rate."; return; }
+    async function updateStageRate(stageID, value, button) {
+        var rate = Number(value); if (!Number.isFinite(rate) || rate < 0 || rate > 99999999.99) { element("stage-state").textContent = "Enter an hourly rate from 0 to 99,999,999.99."; return; }
         if (!window.confirm("Save this stage's hourly rate? Existing booking estimates will remain unchanged.")) return;
-        var result = await postForm(config.stageRate, { stageID: stageID, hourlyRate: rate.toFixed(2) });
-        if (!result.ok) { element("stage-state").textContent = "Unable to update stage rate."; return; }
-        element("stage-state").textContent = "Stage rate updated."; await loadStages();
+        button.disabled = true; element("stage-state").textContent = "Saving stage rate...";
+        try {
+            var result = await postForm(config.stageRate, { stageID: stageID, hourlyRate: rate.toFixed(2) });
+            if (!result.ok) { element("stage-state").textContent = result.message || "Unable to update stage rate."; return; }
+            element("stage-state").textContent = result.data.message; await loadStages();
+        } catch (error) { element("stage-state").textContent = "Request failed. Check the administrator session and try again."; }
+        finally { button.disabled = false; }
     }
     function showSchedules() {
         var stageID = element("schedule-filter-stage").value, status = element("schedule-filter-status").value, date = element("schedule-filter-date").value;
@@ -360,19 +378,25 @@
     }
 
     async function saveSchedule() {
+        if (savingSchedule) return;
         var values = { stageID: element("schedule-stage").value, date: element("schedule-date").value, startTime: element("schedule-start").value,
             endTime: element("schedule-end").value, status: element("schedule-status").value };
         if (!values.stageID || !values.date || !values.startTime || !values.endTime || values.endTime <= values.startTime) {
             element("schedule-save-state").textContent = "Choose a stage, future date, and valid start/end times."; return;
         }
-        var result = await postForm(config.saveSchedule, values);
-        if (!result.ok) { element("schedule-save-state").textContent = result.status === 409 ? "That time overlaps an existing schedule." : "Unable to save schedule. Check the selected stage and time."; return; }
-        element("schedule-save-state").textContent = result.data.message; await loadSchedules();
+        if (!window.confirm("Save this " + values.status.toLowerCase() + " schedule for the selected stage and time?")) return;
+        savingSchedule = true; element("save-schedule").disabled = true; element("schedule-save-state").textContent = "Saving schedule...";
+        try {
+            var result = await postForm(config.saveSchedule, values);
+            if (!result.ok) { element("schedule-save-state").textContent = result.message || "Unable to save schedule. Check the selected stage and time."; return; }
+            element("schedule-save-state").textContent = result.data.message; await loadSchedules();
+        } catch (error) { element("schedule-save-state").textContent = "Request failed. Check the administrator session and try again."; }
+        finally { savingSchedule = false; element("save-schedule").disabled = false; }
     }
 
     async function saveStageRate(stageID, input) {
         var rate = Number(input.value);
-        if (!Number.isFinite(rate) || rate < 0 || rate > 100000000) { element("stage-state").textContent = "Enter a non-negative rate within the supported range."; return; }
+        if (!Number.isFinite(rate) || rate < 0 || rate > 99999999.99) { element("stage-state").textContent = "Enter a rate from 0 to 99,999,999.99."; return; }
         if (!window.confirm("Save this stage hourly rate? Stored booking estimates will not change.")) return;
         var result = await postForm(config.stageRate, { stageID: stageID, hourlyRate: rate.toFixed(2) });
         element("stage-state").textContent = result.ok ? result.data.message : "Unable to update stage rate.";

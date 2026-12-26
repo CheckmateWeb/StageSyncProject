@@ -44,6 +44,10 @@ namespace StageSync.Controllers
             using (var sha = SHA256.Create())
                 return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(value))).Replace("-", "").ToLowerInvariant();
         }
+        private static DateTime PhilippinesNow()
+        {
+            return DateTime.UtcNow.AddHours(8);
+        }
         private static string ResolveAdminRole(StageSyncContext db, TblAdminsModel admin)
         {
             if (admin == null) return null;
@@ -91,6 +95,12 @@ namespace StageSync.Controllers
         private ActionResult Forbidden(string message)
         {
             Response.StatusCode = 403;
+            Response.TrySkipIisCustomErrors = true;
+            return Json(new { message = message });
+        }
+        private ActionResult Conflict(string message)
+        {
+            Response.StatusCode = 409;
             Response.TrySkipIisCustomErrors = true;
             return Json(new { message = message });
         }
@@ -249,22 +259,33 @@ namespace StageSync.Controllers
             using (var db = new StageSyncContext())
             {
                 if (CurrentPerformer(db) == null) return Denied();
-                var today = DateTime.Today;
-                var now = DateTime.Now.TimeOfDay;
-                var slots = db.tbl_stage_schedules.AsNoTracking().Where(s => s.stageID == stageID &&
+                if (stageID <= 0) return new HttpStatusCodeResult(400);
+
+                var selectedStage = db.tbl_stages.AsNoTracking().Where(stage => stage.stageID == stageID)
+                    .Select(stage => new { stage.statusID, stage.status }).SingleOrDefault();
+                if (selectedStage == null) return Json(new object[0], JsonRequestBehavior.AllowGet);
+                bool stageIsOpen = selectedStage.statusID.HasValue
+                    ? db.tbl_stage_statuses.AsNoTracking().Any(status => status.statusID == selectedStage.statusID.Value && status.statusName == "Open")
+                    : selectedStage.status == "Open";
+                if (!stageIsOpen) return Json(new object[0], JsonRequestBehavior.AllowGet);
+
+                int availableStatusID = db.tbl_schedule_statuses.AsNoTracking()
+                    .Where(status => status.statusName == "Available").Select(status => status.statusID).FirstOrDefault();
+                int pendingStatusID = db.tbl_booking_statuses.AsNoTracking()
+                    .Where(status => status.statusName == "Pending").Select(status => status.statusID).FirstOrDefault();
+                var philippinesNow = PhilippinesNow();
+                var today = philippinesNow.Date;
+                var now = philippinesNow.TimeOfDay;
+                var scheduleQuery = db.tbl_stage_schedules.AsNoTracking().Where(s => s.stageID == stageID &&
                         (s.scheduleDate > today || (s.scheduleDate == today && s.startTime > now)) &&
-                        db.tbl_stages.Any(stage => stage.stageID == s.stageID && (stage.statusID.HasValue
-                            ? db.tbl_stage_statuses.Any(status => status.statusID == stage.statusID.Value && status.statusName == "Open")
-                            : stage.status == "Open")) &&
-                        (s.statusID.HasValue
-                            ? db.tbl_schedule_statuses.Any(status => status.statusID == s.statusID.Value && status.statusName == "Available")
-                            : s.status == "Available") &&
-                        !db.tbl_booking_requests.Any(b => b.scheduleID == s.scheduleID && (b.statusID.HasValue
-                            ? db.tbl_booking_statuses.Any(status => status.statusID == b.statusID.Value && status.statusName == "Pending")
-                            : b.status == "Pending")))
+                        ((availableStatusID > 0 && s.statusID == availableStatusID) || (!s.statusID.HasValue && s.status == "Available")) &&
+                        !db.tbl_booking_requests.Any(b => b.scheduleID == s.scheduleID &&
+                            ((pendingStatusID > 0 && b.statusID == pendingStatusID) || (!b.statusID.HasValue && b.status == "Pending"))))
                     .OrderBy(s => s.scheduleDate).ThenBy(s => s.startTime)
-                    .Select(s => new { s.scheduleID, s.scheduleDate, s.startTime, s.endTime }).ToList()
-                    .Select(s => new { s.scheduleID, scheduleDate = FormatDate(s.scheduleDate), startTime = FormatTime(s.startTime), endTime = FormatTime(s.endTime) }).ToList();
+                    .Select(s => new { s.scheduleID, s.scheduleDate, s.startTime, s.endTime });
+                var scheduleRows = scheduleQuery.ToList();
+                var slots = scheduleRows.Select(s => new { s.scheduleID, scheduleDate = FormatDate(s.scheduleDate),
+                    startTime = FormatTime(s.startTime), endTime = FormatTime(s.endTime) }).ToList();
                 return Json(slots, JsonRequestBehavior.AllowGet);
             }
         }
@@ -299,8 +320,10 @@ namespace StageSync.Controllers
                                 status = b.statusID.HasValue ? db.tbl_booking_statuses.Where(x => x.statusID == b.statusID.Value).Select(x => x.statusName).FirstOrDefault() : b.status,
                                 b.remarks, performer = p.firstName + " " + p.lastName, p.username, performerType = pt.typeName,
                                 st.stageName, sc.scheduleDate, sc.startTime, sc.endTime }).ToList()
-                    .Select(b => new { b.bookingID, b.eventTitle, b.attendees, b.totalAmount, b.status, b.remarks, b.performer, b.username, b.performerType,
-                        b.stageName, scheduleDate = FormatDate(b.scheduleDate), startTime = FormatTime(b.startTime), endTime = FormatTime(b.endTime) }).ToList();
+                            .Select(b => new { b.bookingID, b.eventTitle, b.attendees, b.totalAmount, b.status, b.remarks, b.performer, b.username, b.performerType,
+                        b.stageName, scheduleDate = FormatDate(b.scheduleDate), startTime = FormatTime(b.startTime), endTime = FormatTime(b.endTime),
+                        isExpired = b.status == "Pending" && (b.scheduleDate.Date < PhilippinesNow().Date ||
+                            (b.scheduleDate.Date == PhilippinesNow().Date && b.startTime <= PhilippinesNow().TimeOfDay)) }).ToList();
                 return Json(list, JsonRequestBehavior.AllowGet);
             }
         }
@@ -324,8 +347,18 @@ namespace StageSync.Controllers
                 DateTime today = DateTime.UtcNow.AddHours(8).Date;
                 DateTime monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
                 DateTime firstWeek = monday.AddDays(-49);
-                var bookingDates = db.tbl_booking_requests.Where(b => b.createdAt.HasValue && b.createdAt.Value >= firstWeek.AddHours(-8) && b.createdAt.Value < monday.AddDays(7).AddHours(-8))
-                    .Select(b => b.createdAt).ToList().Where(d => d.HasValue).Select(d => d.Value.AddHours(8).Date).ToList();
+                DateTime rangeStartUtc = firstWeek.AddHours(-8);
+                DateTime rangeEndUtc = monday.AddDays(7).AddHours(-8);
+                var rawBookingDates = db.tbl_booking_requests
+                    .Where(b => b.createdAt.HasValue
+                        && b.createdAt.Value >= rangeStartUtc
+                        && b.createdAt.Value < rangeEndUtc)
+                    .Select(b => b.createdAt)
+                    .ToList();
+                var bookingDates = rawBookingDates
+                    .Where(d => d.HasValue)
+                    .Select(d => d.Value.AddHours(8).Date)
+                    .ToList();
                 var weeks = Enumerable.Range(0, 8).Select(i => {
                     DateTime weekStart = firstWeek.AddDays(i * 7);
                     return new { weekStart = weekStart.ToString("yyyy-MM-dd"), bookings = bookingDates.Count(d => d >= weekStart && d < weekStart.AddDays(7)) };
@@ -361,11 +394,12 @@ namespace StageSync.Controllers
                 if (!DateTime.TryParseExact(startDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out start) ||
                     !DateTime.TryParseExact(endDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out end) || end < start || (end - start).TotalDays > 3660)
                     return new HttpStatusCodeResult(400);
+                DateTime endExclusive = end.Date.AddDays(1);
                 var raw = (from booking in db.tbl_booking_requests
                            join schedule in db.tbl_stage_schedules on booking.scheduleID equals schedule.scheduleID
                            join stage in db.tbl_stages on schedule.stageID equals stage.stageID
                            join performer in db.tbl_performers on booking.performerID equals performer.performerID
-                           where schedule.scheduleDate >= start.Date && schedule.scheduleDate < end.Date.AddDays(1) &&
+                           where schedule.scheduleDate >= start.Date && schedule.scheduleDate < endExclusive &&
                                (booking.statusID.HasValue
                                    ? db.tbl_booking_statuses.Any(status => status.statusID == booking.statusID.Value && status.statusName == "Approved")
                                    : booking.status == "Approved")
@@ -396,7 +430,7 @@ namespace StageSync.Controllers
             using (var db = new StageSyncContext())
             {
                 if (CurrentAdmin(db) == null) return Denied();
-                if (hourlyRate < 0 || hourlyRate > 100000000) return new HttpStatusCodeResult(400);
+                if (hourlyRate < 0 || hourlyRate > 99999999.99m) return new HttpStatusCodeResult(400);
                 var stage = db.tbl_stages.SingleOrDefault(s => s.stageID == stageID);
                 if (stage == null) return HttpNotFound();
                 stage.hourlyRate = decimal.Round(hourlyRate, 2); stage.updatedAt = DateTime.UtcNow; db.SaveChanges();
@@ -413,9 +447,10 @@ namespace StageSync.Controllers
                 var admin = CurrentAdmin(db);
                 if (admin == null) return Denied();
                 DateTime date; TimeSpan start, end;
-                if (input == null || input.stageID <= 0 || !DateTime.TryParseExact(input.date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date) || date.Date < DateTime.Today ||
+                DateTime philippinesNow = PhilippinesNow();
+                if (input == null || input.stageID <= 0 || !DateTime.TryParseExact(input.date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date) || date.Date < philippinesNow.Date ||
                     !TimeSpan.TryParse(input.startTime, out start) || !TimeSpan.TryParse(input.endTime, out end) || end <= start || start.TotalHours >= 24 || end.TotalHours > 24 ||
-                    (date.Date == DateTime.Today && start <= DateTime.Now.TimeOfDay) ||
+                    (date.Date == philippinesNow.Date && start <= philippinesNow.TimeOfDay) ||
                     (input.status != "Available" && input.status != "Blocked")) return new HttpStatusCodeResult(400);
                 if (!db.tbl_stages.Any(s => s.stageID == input.stageID && (s.statusID.HasValue
                     ? db.tbl_stage_statuses.Any(status => status.statusID == s.statusID.Value && status.statusName == "Open") : s.status == "Open"))) return new HttpStatusCodeResult(400);
@@ -425,7 +460,7 @@ namespace StageSync.Controllers
                 {
                     db.Database.SqlQuery<int>("SELECT stageID FROM tbl_stages WHERE stageID = @p0 FOR UPDATE", input.stageID).FirstOrDefault();
                     if (db.tbl_stage_schedules.Any(s => s.stageID == input.stageID && s.scheduleDate == date.Date && s.startTime < end && s.endTime > start))
-                        return new HttpStatusCodeResult(409, "This time overlaps an existing stage schedule.");
+                        return Conflict("This time overlaps an existing stage schedule.");
                     db.tbl_stage_schedules.Add(new TblStageSchedulesModel { stageID = input.stageID, createdBy = admin.adminID,
                         scheduleDate = date.Date, startTime = start, endTime = end, status = scheduleStatus.statusName, statusID = scheduleStatus.statusID,
                         createdAt = DateTime.UtcNow, updatedAt = DateTime.UtcNow });
@@ -635,7 +670,7 @@ namespace StageSync.Controllers
                     bool isPending = booking.statusID.HasValue
                         ? db.tbl_booking_statuses.Any(status => status.statusID == booking.statusID.Value && status.statusName == "Pending")
                         : booking.status == "Pending";
-                    if (!isPending) return new HttpStatusCodeResult(409, "This reservation has already been processed.");
+                if (!isPending) return Conflict("This reservation has already been processed.");
                     if (decision == "Approved")
                     {
                         bool isAvailable = schedule.statusID.HasValue
@@ -643,9 +678,14 @@ namespace StageSync.Controllers
                             : schedule.status == "Available";
                         var stage = db.tbl_stages.SingleOrDefault(s => s.stageID == schedule.stageID && (s.statusID.HasValue
                             ? db.tbl_stage_statuses.Any(status => status.statusID == s.statusID.Value && status.statusName == "Open") : s.status == "Open"));
-                        if (!isAvailable || stage == null || schedule.scheduleDate < DateTime.Today ||
-                            (schedule.scheduleDate == DateTime.Today && schedule.startTime <= DateTime.Now.TimeOfDay) || booking.attendees < 1 || booking.attendees > stage.capacity)
-                            return new HttpStatusCodeResult(409, "The reservation is no longer valid for approval.");
+                        DateTime philippinesNow = PhilippinesNow();
+                        if (schedule.scheduleDate.Date < philippinesNow.Date ||
+                            (schedule.scheduleDate.Date == philippinesNow.Date && schedule.startTime <= philippinesNow.TimeOfDay))
+                            return Conflict("This reservation has expired and cannot be approved.");
+                        if (!isAvailable) return Conflict("The stage schedule is no longer available.");
+                        if (stage == null) return Conflict("The stage is closed or unavailable.");
+                        if (booking.attendees < 1 || booking.attendees > stage.capacity)
+                            return Conflict("The attendee count exceeds the stage capacity.");
                         bool hasConflict = (from other in db.tbl_booking_requests
                                             join otherSchedule in db.tbl_stage_schedules on other.scheduleID equals otherSchedule.scheduleID
                                             where other.bookingID != booking.bookingID && otherSchedule.stageID == schedule.stageID &&
@@ -654,9 +694,9 @@ namespace StageSync.Controllers
                                                     ? db.tbl_booking_statuses.Any(status => status.statusID == other.statusID.Value && status.statusName == "Approved")
                                                     : other.status == "Approved")
                                             select other.bookingID).Any();
-                        if (hasConflict) return new HttpStatusCodeResult(409, "An overlapping reservation is already approved.");
+                        if (hasConflict) return Conflict("An overlapping reservation is already approved.");
                         int changed = db.Database.ExecuteSqlCommand("UPDATE tbl_stage_schedules SET status = @p0, statusID = @p1, updatedAt = @p2 WHERE scheduleID = @p3 AND (statusID = @p4 OR (statusID IS NULL AND status = @p5))", scheduleStatus.statusName, scheduleStatus.statusID, DateTime.UtcNow, schedule.scheduleID, availableStatus.statusID, "Available");
-                        if (changed != 1) return new HttpStatusCodeResult(409, "This stage time has already been approved or is unavailable.");
+                        if (changed != 1) return Conflict("This stage time has already been approved or is unavailable.");
                     }
                     booking.status = bookingStatus.statusName; booking.statusID = bookingStatus.statusID; booking.processedBy = admin.adminID;
                     booking.remarks = String.IsNullOrWhiteSpace(remarks) ? null : remarks.Trim().Substring(0, Math.Min(remarks.Trim().Length, 255)); booking.updatedAt = DateTime.UtcNow;
@@ -676,11 +716,12 @@ namespace StageSync.Controllers
                 if (performer == null) return Denied();
                 if (input == null || input.stageID <= 0 || input.scheduleID <= 0 ||
                     String.IsNullOrWhiteSpace(input.eventTitle) || input.eventTitle.Trim().Length > 150 || input.attendees < 1) return new HttpStatusCodeResult(400);
+                DateTime philippinesNow = PhilippinesNow();
                 var schedule = db.tbl_stage_schedules.SingleOrDefault(s => s.scheduleID == input.scheduleID && s.stageID == input.stageID &&
                     (s.statusID.HasValue
                         ? db.tbl_schedule_statuses.Any(status => status.statusID == s.statusID.Value && status.statusName == "Available")
                         : s.status == "Available") &&
-                    (s.scheduleDate > DateTime.Today || (s.scheduleDate == DateTime.Today && s.startTime > DateTime.Now.TimeOfDay)));
+                    (s.scheduleDate > philippinesNow.Date || (s.scheduleDate == philippinesNow.Date && s.startTime > philippinesNow.TimeOfDay)));
                 if (schedule == null) return new HttpStatusCodeResult(409, "The selected schedule is unavailable or in the past.");
                 var stage = db.tbl_stages.SingleOrDefault(s => s.stageID == schedule.stageID && (s.statusID.HasValue
                     ? db.tbl_stage_statuses.Any(status => status.statusID == s.statusID.Value && status.statusName == "Open")
