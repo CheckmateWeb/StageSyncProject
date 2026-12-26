@@ -21,6 +21,11 @@
 </head>
 <body ng-app="StageSyncModule" ng-controller="StageSyncController" ng-cloak>
 
+    @if (Session["StageSyncPerformerID"] != null)
+    {
+        <form id="performer-logout-form" style="display:none;">@Html.AntiForgeryToken()</form>
+    }
+
    
     <div class="stagesync-backdrop"></div>
 
@@ -32,9 +37,15 @@
                 <li><a href="@Url.Action("HomePage", "Modules")">Home</a></li>
                 <li><a href="@Url.Action("AboutPage", "Modules")">About</a></li>
                 <li><a href="@Url.Action("ContactPage", "Modules")">Contact</a></li>
-                <li class="nav-signin-item">
-                    <a href="@Url.Action("LoginPage", "Modules")" class="btn waves-effect btn-nav-signin">Sign In</a>
-                </li>
+                @if (Session["StageSyncPerformerID"] != null)
+                {
+                    <li><a href="@Url.Action("ReservationPage", "Modules")">Reservations</a></li>
+                    <li><a href="#" ng-click="$event.preventDefault(); logout()">Logout</a></li>
+                }
+                else
+                {
+                    <li class="nav-signin-item"><a href="@Url.Action("LoginPage", "Modules")" class="btn waves-effect btn-nav-signin">Sign In</a></li>
+                }
             </ul>
         </div>
     </nav>
@@ -45,7 +56,7 @@
     </main>
 
     
-    <footer class="stagesync-footer">
+    <footer class="stagesync-footer" ng-init="loadPublicCms('Footer')">
         <div class="container">
             <div class="row" style="margin-bottom: 0;">
 
@@ -54,9 +65,7 @@
                     <h5 style="color: var(--stagesync-lime); font-weight: 800; margin-top: 0; letter-spacing: 1px;">
                         StageSync
                     </h5>
-                    <p style="color: var(--stagesync-slate-dim); font-size: 0.9rem; line-height: 1.5; margin: 0;">
-                        Command your show, cue by cue. Professional performance, venue, and rehearsal studio operations management.
-                    </p>
+                    <p ng-bind="publicCmsByPage.Footer.description || 'Command your show, cue by cue. Professional performance, venue, and rehearsal studio operations management.'" style="color: var(--stagesync-slate-dim); font-size: 0.9rem; line-height: 1.5; margin: 0;">Command your show, cue by cue. Professional performance, venue, and rehearsal studio operations management.</p>
                 </div>
 
                 <!-- footer direct link and also that is beside the tagline/brand -->
@@ -69,6 +78,7 @@
                         <li><a href="@Url.Action("AboutPage", "Modules")">About System</a></li>
                         <li><a href="@Url.Action("ContactPage", "Modules")">Get in Touch</a></li>
                         <li><a href="@Url.Action("RegistrationPage", "Modules")">Performer Register</a></li>
+                        <li ng-if="publicCmsByPage.Footer['link-label'] && publicCmsByPage.Footer['link-destination']"><a ng-href="{{publicCmsByPage.Footer['link-destination']}}" ng-bind="publicCmsByPage.Footer['link-label']"></a></li>
                     </ul>
                 </div>
 

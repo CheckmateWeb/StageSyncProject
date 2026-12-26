@@ -4,9 +4,6 @@ namespace StageSync.Controllers
 {
     public class AdminPanelController : Controller
     {
-        public ActionResult Index()
-        {
-            return View("~/Views/Shared/AdminPanel.cshtml");
-        }
+        public ActionResult Index() { return RedirectToAction("AdminPage", "Modules"); }
     }
 }

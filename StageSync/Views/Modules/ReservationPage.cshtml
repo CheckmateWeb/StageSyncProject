@@ -1,0 +1,188 @@
+@{
+    ViewBag.Title = "Reservations";
+    Layout = "~/Views/Shared/_StageSyncLayout.cshtml";
+}
+
+<div class="reservation-page" ng-init="initReservations()">
+    @Html.AntiForgeryToken()
+    <header class="reservation-hero">
+        <div class="reservation-hero-content">
+            <p class="reservation-eyebrow">STAGESYNC RESERVATIONS</p>
+            <h1>Book Your Stage</h1>
+            <p>Your next performance starts here.</p>
+        </div>
+    </header>
+
+    <main class="reservation-shell">
+        <div class="row reservation-columns">
+            <section class="col s12 l7">
+                <article class="glass-card glass-card-body reservation-card">
+                    <p class="reservation-eyebrow">NEW REQUEST</p>
+                    <h2>Reservation Details</h2>
+                    <p class="reservation-intro">Choose an open stage and one of its available future time slots.</p>
+
+                    <div class="reservation-form-grid">
+                        <div class="reservation-field reservation-field-wide">
+                            <label for="reservation-event">Event title <span>*</span></label>
+                            <input id="reservation-event" class="reservation-control" type="text" maxlength="150" ng-model="reservation.eventTitle" placeholder="Enter your event title" required />
+                            <small>{{(reservation.eventTitle || '').length}} / 150 characters</small>
+                        </div>
+
+                        <div class="reservation-field">
+                            <label for="reservation-stage">Stage <span>*</span></label>
+                            <select id="reservation-stage" class="browser-default reservation-control" ng-model="reservation.stageID" ng-options="stage.stageID as stage.stageName for stage in availableStages" ng-change="loadAvailableSchedules()" ng-disabled="stageLoadState !== 'ready'">
+                                <option value="">Select a stage</option>
+                            </select>
+                            <small ng-if="stageLoadState === 'loading'" role="status">Loading stages...</small>
+                            <small class="reservation-error" ng-if="stageLoadState === 'empty'" role="status">No open stages are available right now.</small>
+                            <small class="reservation-error" ng-if="stageLoadState === 'error'" role="alert">Unable to load stages. Refresh the page to try again.</small>
+                        </div>
+
+                        <div class="reservation-field">
+                            <label for="reservation-schedule">Available date and time <span>*</span></label>
+                            <select id="reservation-schedule" class="browser-default reservation-control" ng-model="reservation.scheduleID" ng-options="schedule.scheduleID as scheduleLabel(schedule) for schedule in availableSchedules" ng-disabled="scheduleLoadState !== 'ready'">
+                                <option value="">Select a time slot</option>
+                            </select>
+                            <small ng-if="scheduleLoadState === 'choose-stage'">Select a stage to view available times.</small>
+                            <small ng-if="scheduleLoadState === 'loading'" role="status">Loading available schedules...</small>
+                            <small class="reservation-error" ng-if="scheduleLoadState === 'empty'" role="status">No available schedules for this stage. Please select another stage or check again later.</small>
+                            <small class="reservation-error" ng-if="scheduleLoadState === 'error'" role="alert">{{scheduleErrorMessage}}</small>
+                            <button type="button" class="btn btn-outline-lime reservation-retry" ng-if="scheduleLoadState === 'error'" ng-click="retryAvailableSchedules()">Retry schedule loading</button>
+                        </div>
+
+                        <div class="reservation-field">
+                            <label for="reservation-attendees">Expected attendees <span>*</span></label>
+                            <input id="reservation-attendees" class="reservation-control" type="number" min="1" step="1" ng-attr-max="{{selectedStage() ? selectedStage().capacity : undefined}}" ng-model="reservation.attendees" placeholder="Enter attendee count" required />
+                            <small ng-if="selectedStage()">Stage capacity: {{selectedStage().capacity}}</small>
+                            <small class="reservation-error" ng-if="reservation.attendees && selectedStage() && reservation.attendees > selectedStage().capacity" role="alert">Attendees cannot exceed this stage's capacity.</small>
+                        </div>
+                    </div>
+
+                    <p class="reservation-feedback" role="status" aria-live="polite" ng-if="reservationMessage">{{reservationMessage}}</p>
+                    <button type="button" class="btn btn-lime reservation-submit" ng-click="submitReservation()" ng-disabled="!validReservation() || isSubmittingReservation">
+                        {{isSubmittingReservation ? 'Submitting...' : 'Submit Reservation Request'}}
+                    </button>
+                </article>
+            </section>
+
+            <aside class="col s12 l5">
+                <article class="glass-card glass-card-body reservation-card reservation-summary">
+                    <p class="reservation-eyebrow">REVIEW BEFORE SENDING</p>
+                    <h2>Booking Summary</h2>
+                    <dl class="summary-list">
+                        <div><dt>Stage</dt><dd>{{selectedStage() ? selectedStage().stageName : 'Select a stage'}}</dd></div>
+                        <div><dt>Capacity</dt><dd>{{selectedStage() ? selectedStage().capacity : '--'}}</dd></div>
+                        <div><dt>Hourly rate</dt><dd>{{selectedStage() ? (selectedStage().hourlyRate | currency:'&#8369;':2) : '--'}}</dd></div>
+                        <div><dt>Date</dt><dd>{{selectedSchedule() ? (selectedSchedule().scheduleDate | date:'fullDate') : 'Select a time slot'}}</dd></div>
+                        <div><dt>Time</dt><dd>{{selectedSchedule() ? (scheduleTime(selectedSchedule().startTime) + ' - ' + scheduleTime(selectedSchedule().endTime)) : '--'}}</dd></div>
+                        <div><dt>Duration</dt><dd>{{selectedSchedule() ? (scheduleDuration() | number:2) + ' hours' : '--'}}</dd></div>
+                        <div><dt>Attendees</dt><dd>{{reservation.attendees || '--'}}</dd></div>
+                    </dl>
+                    <div class="summary-total"><span>Estimated rental cost</span><strong>{{selectedSchedule() && selectedStage() ? (estimatedReservationCost() | currency:'&#8369;':2) : '--'}}</strong></div>
+                    <p class="reservation-approval-note">Your reservation is subject to administrator approval.</p>
+                </article>
+            </aside>
+        </div>
+
+        <section class="glass-card glass-card-body reservation-card my-reservations-card">
+            <div class="reservations-heading">
+                <div><p class="reservation-eyebrow">YOUR BOOKINGS</p><h2>My Reservations</h2></div>
+                <div class="reservation-tools">
+                    <label for="reservation-status-filter">Status</label>
+                    <select id="reservation-status-filter" class="browser-default reservation-filter" ng-model="reservationStatusFilter">
+                        <option value="All">All statuses</option><option value="Pending">Pending</option><option value="Approved">Approved</option><option value="Rejected">Rejected</option><option value="Cancelled">Cancelled</option>
+                    </select>
+                    <button type="button" class="btn btn-outline-lime reservation-refresh" ng-click="loadMyReservations()" ng-disabled="reservationLoadState === 'loading'">Refresh</button>
+                </div>
+            </div>
+
+            <div class="reservation-state" ng-if="reservationLoadState === 'loading'" role="status">Loading your reservations...</div>
+            <div class="reservation-state reservation-error" ng-if="reservationLoadState === 'error'" role="alert">Unable to load reservations. Please refresh to try again.</div>
+            <div class="reservation-empty" ng-if="reservationLoadState === 'empty'">
+                <span class="material-icons" aria-hidden="true">event_available</span>
+                <h3>No reservations yet.</h3>
+                <p>Submit your first reservation to get started.</p>
+            </div>
+            <div class="reservation-empty" ng-if="reservationLoadState === 'ready' && !filteredReservations().length">
+                <h3>No reservations match this status.</h3>
+            </div>
+            <div class="responsive-table reservation-table-wrap" ng-if="reservationLoadState === 'ready' && filteredReservations().length">
+                <table class="highlight stagesync-table reservation-table">
+                    <thead><tr><th>Reservation</th><th>Event</th><th>Stage</th><th>Date and time</th><th>Estimated cost</th><th>Status</th><th>Administrator feedback</th></tr></thead>
+                    <tbody>
+                        <tr ng-repeat="booking in filteredReservations() track by booking.bookingID">
+                            <td>#{{booking.bookingID}}</td><td>{{booking.eventTitle}}</td><td>{{booking.stageName}}</td>
+                            <td>{{booking.scheduleDate | date:'mediumDate'}}<br />{{scheduleTime(booking.startTime)}} - {{scheduleTime(booking.endTime)}}</td>
+                            <td>{{booking.totalAmount | currency:'&#8369;':2}}</td>
+                            <td><span class="booking-status" ng-class="'status-' + (booking.status || '').toLowerCase()">{{booking.status}}</span></td>
+                            <td>{{booking.remarks || '--'}}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+
+<style>
+    .reservation-page { background: #f8fafc; padding-bottom: 48px; }
+    .reservation-hero { min-height: 230px; display: flex; align-items: center; background-image: linear-gradient(90deg, rgba(10, 22, 40, .88), rgba(10, 22, 40, .50)), url('@Url.Content("~/Content/Images/concert_bg.jpeg")'); background-size: cover; background-position: center 45%; }
+    .reservation-hero-content { width: min(94%, 1360px); margin: 0 auto; padding: 46px 0; color: #fff; }
+    .reservation-hero h1 { margin: 4px 0 8px; color: #fff; font: 800 clamp(2.2rem, 4vw, 3.35rem)/1.12 'Syne', sans-serif; letter-spacing: -.03em; }
+    .reservation-hero p:last-child { margin: 0; color: rgba(255,255,255,.92); font-size: 1.08rem; }
+    .reservation-eyebrow { margin: 0 0 8px; color: #bd4b15; font-size: .72rem; font-weight: 800; letter-spacing: .13em; }
+    .reservation-shell { width: 94%; max-width: 1360px; margin: 30px auto 0; }
+    .reservation-columns { margin: 0 -12px 18px; }
+    .reservation-columns > .col { padding: 0 12px; }
+    .reservation-card { height: 100%; border: 1px solid #eee5de; border-radius: 16px; background: #fff; box-shadow: 0 8px 28px rgba(20, 31, 48, .07); }
+    .reservation-card h2 { margin: 0 0 8px; color: #142238; font: 750 1.45rem/1.25 'Syne', sans-serif; }
+    .reservation-intro { margin: 0 0 22px; color: #64748b; }
+    .reservation-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; }
+    .reservation-field { min-width: 0; margin-bottom: 12px; }
+    .reservation-field-wide { grid-column: 1 / -1; }
+    .reservation-field > label, .reservation-tools > label { display: block; position: static; transform: none; margin: 0 0 8px; color: #334155 !important; font-size: .88rem; font-weight: 700 !important; white-space: normal; }
+    .reservation-field > label span { color: #c44d18; }
+    .reservation-control { display: block; width: 100%; min-height: 46px; margin: 0; padding: 10px 12px; border: 1px solid #cbd5e1 !important; border-radius: 8px; background: #fff; color: #142238 !important; box-shadow: none !important; font: 600 .94rem 'Plus Jakarta Sans', sans-serif; }
+    .reservation-control:focus { border-color: #d65b20 !important; outline: 2px solid rgba(214, 91, 32, .16); }
+    .reservation-control:disabled { color: #64748b !important; background: #f1f5f9; }
+    .reservation-field small { display: block; margin-top: 6px; color: #64748b; font-size: .76rem; line-height: 1.4; }
+    .reservation-error { color: #a83424 !important; }
+    .reservation-submit { min-height: 46px; margin-top: 8px; background: #d65b20 !important; }
+    .reservation-submit:disabled { cursor: not-allowed; opacity: .55; }
+    .reservation-feedback { margin: 12px 0 0; color: #334155; font-weight: 600; }
+    .reservation-summary { position: sticky; top: 88px; }
+    .summary-list { margin: 20px 0 0; }
+    .summary-list > div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid #edf0f4; }
+    .summary-list dt { color: #64748b; }
+    .summary-list dd { margin: 0; color: #142238; font-weight: 700; text-align: right; }
+    .summary-total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 18px; color: #142238; }
+    .summary-total strong { color: #c44d18; font: 800 1.35rem 'Syne', sans-serif; text-align: right; }
+    .reservation-approval-note { margin: 18px 0 0; padding: 12px; border-radius: 8px; background: #fff5ed; color: #8f3d17; font-size: .85rem; }
+    .my-reservations-card { margin-top: 18px; }
+    .reservations-heading, .reservation-tools { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .reservation-tools { align-items: end; }
+    .reservation-filter { min-width: 170px; min-height: 40px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 10px; background: #fff; }
+    .reservation-refresh { margin: 0; }
+    .reservation-state, .reservation-empty { padding: 28px 12px; color: #64748b; text-align: center; }
+    .reservation-empty .material-icons { color: #d65b20 !important; font-size: 2rem; }
+    .reservation-empty h3 { margin: 8px 0; color: #142238; font: 700 1.1rem 'Syne', sans-serif; }
+    .reservation-empty p { margin: 0; }
+    .reservation-table-wrap { margin-top: 16px; overflow-x: auto; }
+    .reservation-table { min-width: 920px; }
+    .reservation-table th { color: #334155; font-weight: 800; }
+    .booking-status { display: inline-block; padding: 5px 10px; border-radius: 999px; font-size: .76rem; font-weight: 800; white-space: nowrap; }
+    .status-pending { color: #8a4b00; background: #fff1cf; }
+    .status-approved { color: #17643b; background: #dcf5e7; }
+    .status-rejected { color: #a12d28; background: #fde2e0; }
+    .status-cancelled { color: #475569; background: #e8edf2; }
+    @@media (max-width: 992px) { .reservation-summary { position: static; } }
+    @@media (max-width: 600px) {
+        .reservation-hero { min-height: 190px; }
+        .reservation-shell { width: 94%; margin-top: 18px; }
+        .reservation-form-grid { grid-template-columns: 1fr; gap: 0; }
+        .reservation-field-wide { grid-column: auto; }
+        .reservations-heading, .reservation-tools { align-items: stretch; flex-direction: column; }
+        .reservation-tools { gap: 8px; }
+        .reservation-filter, .reservation-refresh { width: 100%; }
+    }
+</style>

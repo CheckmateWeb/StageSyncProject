@@ -111,3 +111,53 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
     .console { display: block; }
     .card { box-shadow: none; break-inside: avoid; }
 }
+
+/* Dashboard refinements scoped to the existing Admin Panel stylesheet. */
+.metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.metrics .card { min-height: 150px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
+.metrics strong { overflow-wrap: anywhere; }
+.report-filters, .schedule-form-grid { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); align-items: end; gap: var(--ss-space-3); margin: var(--ss-space-4) 0; }
+.report-filters .field-label { margin: 0; }
+.schedule-form-grid { grid-template-columns: repeat(5, minmax(130px, 1fr)); }
+.status-pill { display: inline-flex; align-items: center; border-radius: var(--ss-radius-pill); padding: 4px 10px; background: var(--ss-surface-muted); color: var(--ss-text); font-size: .75rem; font-weight: 700; }
+.status-pending { color: #805400; background: #fff2cf; }
+.status-approved, .status-active { color: #17633a; background: #dcf4e5; }
+.status-rejected, .status-inactive { color: #9c2c24; background: #fbe5e2; }
+.status-cancelled, .status-blocked { color: #505b64; background: #e9edf0; }
+.status-available { color: #17633a; background: #dcf4e5; }
+.booking-chart, .estimate-breakdown { display: grid; gap: var(--ss-space-3); margin-top: var(--ss-space-4); }
+.booking-chart-row, .estimate-row { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(80px, 3fr) auto; align-items: center; gap: var(--ss-space-3); }
+.booking-chart-row > span:first-child, .estimate-row > div { color: var(--ss-text); font-size: .8rem; }
+.booking-chart-track { display: block; height: 12px; overflow: hidden; border-radius: var(--ss-radius-pill); background: var(--ss-surface-muted); }
+.booking-chart-fill { display: block; height: 100%; border-radius: inherit; background: var(--ss-primary); }
+.booking-chart-row b, .estimate-row b { font-size: .8rem; }
+.checkbox-row { display: inline-flex; align-items: center; gap: var(--ss-space-2); margin-top: var(--ss-space-4); color: var(--ss-text); }
+.checkbox-row input { width: auto; margin: 0; accent-color: var(--ss-primary); }
+.compact-action { margin: 2px; padding: 6px 12px; font-size: .8rem; }
+.table-wrap { max-width: 100%; }
+th, td { vertical-align: middle; }
+td button, td select { max-width: 100%; }
+.admin-profile-list { display: grid; gap: var(--ss-space-3); }
+.admin-profile-list > div { display: grid; grid-template-columns: minmax(120px, .7fr) 1fr; gap: var(--ss-space-3); padding-bottom: var(--ss-space-2); border-bottom: 1px solid var(--ss-border); }
+.admin-profile-list dt { color: var(--ss-muted); }
+.admin-profile-list dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+button:disabled { cursor: wait; opacity: .65; }
+[hidden] { display: none !important; }
+@media (max-width: 1050px) {
+    .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .schedule-form-grid { grid-template-columns: repeat(3, minmax(130px, 1fr)); }
+}
+@media (max-width: 700px) {
+    .metrics, .charts, .report-filters, .schedule-form-grid { grid-template-columns: 1fr; }
+    .report-filters .field-label { margin-top: var(--ss-space-2); }
+    .card { padding: var(--ss-space-4); }
+    .booking-chart-row, .estimate-row { grid-template-columns: 1fr auto; }
+    .booking-chart-track { grid-column: 1 / -1; grid-row: 2; }
+}
+@media print {
+    body.print-report * { visibility: hidden !important; }
+    body.print-report #report-section, body.print-report #report-section * { visibility: visible !important; }
+    body.print-report #report-section { position: absolute; inset: 0; width: 100%; margin: 0; border: 0; }
+    body.print-report #report-section .table-wrap { overflow: visible; }
+    body.print-report #report-section table { white-space: normal; }
+}

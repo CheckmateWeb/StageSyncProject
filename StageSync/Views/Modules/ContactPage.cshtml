@@ -2,7 +2,7 @@
     Layout = "~/Views/Shared/_StageSyncLayout.cshtml";
 }
 
-<div class=" hero-container bg-login" style="padding-top: 40px; padding-bottom: 50px;">
+<div class=" hero-container bg-login" ng-init="loadPublicCms('Contact')" style="padding-top: 40px; padding-bottom: 50px;">
 
     <div class="row" style="margin-bottom: 0;">
         <div class="col s12 m10 l11 offset-m1 offset-l2" style="max-width: 500px; margin: 0 auto; float: none;">
@@ -43,15 +43,15 @@
                                 <tbody>
                                     <tr>
                                         <td><strong class="white-text">Email</strong></td>
-                                        <td>support@stagesync.com</td>
+                                        <td ng-bind="publicCmsByPage.Contact['support-email'] || 'support@stagesync.com'">support@stagesync.com</td>
                                     </tr>
                                     <tr>
                                         <td><strong class="white-text">Hotline</strong></td>
-                                        <td>+63 123 123 321</td>
+                                        <td ng-bind="publicCmsByPage.Contact.hotline || '+63 123 123 321'">+63 123 123 321</td>
                                     </tr>
                                     <tr>
                                         <td><strong class="white-text">Control Room</strong></td>
-                                        <td>Espana, Frassati Bldg, Live Ops Floor</td>
+                                        <td ng-bind="publicCmsByPage.Contact.location || 'Espana, Frassati Bldg, Live Ops Floor'">Espana, Frassati Bldg, Live Ops Floor</td>
                                     </tr>
                                 </tbody>
                             </table>

@@ -2,7 +2,7 @@
     Layout = "~/Views/Shared/_StageSyncLayout.cshtml";
 }
 
-<div class=" hero-container bg-about" style="padding-top: 40px; padding-bottom: 50px;">
+<div class=" hero-container bg-about" ng-init="loadPublicCms('About')" style="padding-top: 40px; padding-bottom: 50px;">
 
     <!-- Header banner -->
     <div class="row">
@@ -40,7 +40,7 @@
                         <tbody>
                             <tr>
                                 <td><strong class="white-text">System Purpose</strong></td>
-                                <td>Performer onboarding, account management, and live show operations.</td>
+                                <td ng-bind="publicCmsByPage.About.overview || 'Performer onboarding, account management, and live show operations.'">Performer onboarding, account management, and live show operations.</td>
                             </tr>
                             <tr>
                                 <td><strong class="white-text">Backend</strong></td>

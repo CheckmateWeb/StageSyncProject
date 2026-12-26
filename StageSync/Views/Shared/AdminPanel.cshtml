@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="@Url.Content("~/Content/AdminPanel.css")" />
 </head>
 <body>
+    @Html.AntiForgeryToken()
     <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <symbol id="icon-grid" viewBox="0 0 24 24"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z" /></symbol>
         <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18" /></symbol>
@@ -24,7 +25,7 @@
             <img src="@Url.Content("~/Content/Images/stagesync-logo.png")" alt="" />
             <strong>StageSync</strong><span class="tag">Admin panel</span>
         </div>
-        <div class="header-meta"><span class="tag">Admin workspace</span><button type="button" class="secondary" popovertarget="signout-preview">Sign out</button></div>
+        <div class="header-meta"><span class="tag" id="admin-role-tag">Administrator</span><button type="button" class="secondary" id="admin-signout">Sign out</button></div>
     </header>
     <div class="console">
         <aside class="sidebar">
@@ -41,26 +42,31 @@
                 <a href="#performers"><svg class="icon"><use href="#icon-grid" /></svg>Performers</a>
                 <a href="#system"><svg class="icon"><use href="#icon-system" /></svg>System &amp; Admin Access</a>
             </nav>
-            <div class="profile"><span class="avatar">AS</span><div><b>Admin workspace</b><small>Profile</small></div></div>
+            <div class="profile"><span class="avatar">SS</span><div><b id="sidebar-admin-name">Administrator</b><small id="sidebar-admin-role">Admin</small></div></div>
         </aside>
         <main class="workspace">
             <section class="screen" id="dashboard">
                 <div class="section-head"><div><span class="eyebrow">Overview</span><h1>Operations <em>Dashboard</em></h1><p>Reservation activity, revenue and booking trends.</p></div>
-                    <button type="button" class="primary" popovertarget="report-preview">Revenue report</button>
+                    <button type="button" class="primary" id="show-report">Booking estimate report</button>
                 </div>
                 <div class="metrics">
-                    <article class="card"><small>Registered performers</small><strong id="performer-count">—</strong><span class="tag">Directory</span></article>
-                    <article class="card"><small>Total reservations</small><strong>—</strong><span class="tag">All records</span></article>
-                    <article class="card"><small>Total revenue</small><strong>—</strong><span class="tag">PHP</span></article>
-                    <article class="card"><small>Pending reservations</small><strong>—</strong><span class="tag">Awaiting review</span></article>
+                    <article class="card"><small>Total registered performers</small><strong id="performer-count">-</strong><span class="tag">Directory</span></article>
+                    <article class="card"><small>Total reservations</small><strong id="reservation-count">-</strong><span class="tag">All records</span></article>
+                    <article class="card"><small>Approved booking estimate</small><strong id="booking-estimate">-</strong><span class="tag">Not verified as paid</span></article>
+                    <article class="card"><small>Pending reservations</small><strong id="pending-count">-</strong><span class="tag">Awaiting review</span></article>
                 </div>
                 <div class="charts">
-                    <article class="card"><h2>Weekly Booking Trend</h2><p>Booking activity by week</p><div class="chart-empty">No data loaded</div></article>
-                    <article class="card"><h2>Revenue Breakdown</h2><p>Revenue by category</p><div class="donut">No data</div></article>
+                    <article class="card"><h2>Weekly Booking Trend</h2><p>Bookings created by week over the latest eight weeks</p><p id="weekly-state" class="chart-state" role="status">Loading booking history...</p><div id="weekly-chart" class="booking-chart"></div></article>
+                    <article class="card"><h2>Booking Estimate Breakdown</h2><p>Approved estimated rental value by stage</p><p id="estimate-state" class="chart-state" role="status">Loading estimate data...</p><div id="estimate-breakdown" class="estimate-breakdown"></div></article>
                 </div>
-                <article class="card"><h2>Reservations by Performer Type</h2><p>Solo Artist · Band · DJ · Instrumentalist · Production</p><div class="bar-empty">No category totals loaded</div></article>
-                <article class="card"><div class="card-head"><h2>Recent Reservations</h2><a class="text-link" href="#reservations">View reservations →</a></div>
-                    <div class="table-wrap"><table><thead><tr><th>ID</th><th>Performer</th><th>Date</th><th>Type</th><th>Status</th></tr></thead><tbody><tr><td colspan="5">No reservations loaded.</td></tr></tbody></table></div>
+                <article class="card"><div class="card-head"><h2>Recent Reservations</h2><a class="text-link" href="#reservations">View reservations</a></div>
+                    <div class="table-wrap"><table><thead><tr><th>ID</th><th>Performer</th><th>Event</th><th>Stage</th><th>Date and time</th><th>Status</th></tr></thead><tbody id="recent-reservation-rows"><tr><td colspan="6">Loading reservations...</td></tr></tbody></table></div>
+                </article>
+                <article class="card report-card" id="report-section">
+                    <div class="card-head"><div><h2>Printable Booking Estimate Report</h2><p>Approved booking estimates only. These values do not verify payment.</p></div></div>
+                    <div class="report-filters"><label class="field-label" for="report-start">Start date</label><input id="report-start" type="date" /><label class="field-label" for="report-end">End date</label><input id="report-end" type="date" /><button type="button" class="primary" id="load-report">Load report</button><button type="button" class="secondary" id="print-report">Print</button></div>
+                    <p id="report-state" role="status">Choose a date range and load the report.</p><h3 id="report-total"></h3>
+                    <div class="table-wrap"><table><thead><tr><th>Reservation</th><th>Performer and event</th><th>Stage</th><th>Date and time</th><th>Approved estimate</th></tr></thead><tbody id="report-rows"></tbody></table></div>
                 </article>
             </section>
             <section class="screen" id="performers">
@@ -70,8 +76,10 @@
                 <article class="card">
                     <label class="field-label" for="performer-search">Search performers</label>
                     <input id="performer-search" type="search" placeholder="Name, username or email" />
+                    <label class="field-label" for="performer-status-filter">Account status</label>
+                    <select id="performer-status-filter"><option value="">All statuses</option><option>Active</option><option>Inactive</option></select>
                     <p id="performer-state" role="status" aria-live="polite">Loading performers…</p>
-                    <div class="table-wrap"><table><thead><tr><th>ID</th><th>Username</th><th>Name</th><th>Email</th><th>Number</th><th>Type</th></tr></thead><tbody id="performer-rows"></tbody></table></div>
+                    <div class="table-wrap"><table><thead><tr><th>ID</th><th>Username</th><th>Name</th><th>Type</th><th>Email</th><th>Number</th><th>Status</th><th>Registered</th><th>Actions</th></tr></thead><tbody id="performer-rows"></tbody></table></div>
                 </article>
             </section>
             <section class="screen" id="announcements">
@@ -79,8 +87,14 @@
                     <button type="button" class="secondary" id="refresh-announcements">Refresh</button>
                 </div>
                 <article class="card">
+                    <h2>Create or edit announcement</h2>
+                    <input type="hidden" id="announcement-id" value="0" />
+                    <label class="field-label" for="announcement-title">Title</label><input id="announcement-title" maxlength="100" /><small id="announcement-title-count">0 / 100</small>
+                    <label class="field-label" for="announcement-message">Message</label><textarea id="announcement-message" maxlength="150" rows="3"></textarea><small id="announcement-message-count">0 / 150</small>
+                    <label class="checkbox-row"><input type="checkbox" id="announcement-published" /><span>Published on Home page</span></label>
+                    <div class="action-row"><button type="button" class="primary" id="save-announcement">Save announcement</button><button type="button" class="secondary" id="clear-announcement">Clear</button></div>
                     <p id="announcement-state" role="status" aria-live="polite">Loading announcements…</p>
-                    <div class="table-wrap"><table><thead><tr><th>Title</th><th>Message</th><th>Status</th><th>Created</th></tr></thead><tbody id="announcement-rows"></tbody></table></div>
+                    <div class="table-wrap"><table><thead><tr><th>Title</th><th>Message</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody id="announcement-rows"></tbody></table></div>
                 </article>
             </section>
             <section class="screen" id="reservations">
@@ -91,26 +105,38 @@
                     <input id="reservation-search" type="search" placeholder="Name or reservation ID" />
                     <label class="field-label" for="performer-filter">Performer type</label>
                     <select id="performer-filter"><option>All</option><option>Solo Artist</option><option>Band</option><option>DJ</option><option>Instrumentalist</option><option>Production</option></select>
-                    <div class="table-wrap"><table><thead><tr><th>Name</th><th>Dates</th><th>Type</th><th>Availability</th><th>Action</th></tr></thead><tbody><tr><td colspan="5">No requests loaded.</td></tr></tbody></table></div>
-                    <div class="action-row"><button type="button" class="secondary" popovertarget="approve-preview">Approve preview</button><button type="button" class="secondary" popovertarget="reject-preview">Reject preview</button></div>
+                    <div class="filters reservation-filters"><div><label class="field-label" for="reservation-status-filter">Status</label><select id="reservation-status-filter"><option value="">All statuses</option><option>Pending</option><option>Approved</option><option>Rejected</option><option>Cancelled</option></select></div><div><label class="field-label" for="performer-filter">Performer type</label><select id="performer-filter"><option value="">All performer types</option></select></div></div>
+                    <p id="reservation-state" role="status" aria-live="polite">Loading reservations...</p>
+                    <div class="table-wrap"><table><thead><tr><th>ID</th><th>Performer</th><th>Type</th><th>Event</th><th>Stage</th><th>Date and time</th><th>Attendees</th><th>Estimate</th><th>Status</th><th>Actions</th></tr></thead><tbody id="reservation-rows"></tbody></table></div>
                 </article>
-                <article class="card"><h2>Active &amp; Upcoming Rentals</h2><p>Confirmed reservations</p>
-                    <div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Number</th><th>Type</th><th>Date</th><th>Action</th></tr></thead><tbody><tr><td colspan="7">No confirmed rentals loaded.</td></tr></tbody></table></div>
+                <article class="card"><h2>Active Rentals</h2><p>Approved reservations currently in progress</p>
+                    <div class="table-wrap"><table><thead><tr><th>ID</th><th>Performer</th><th>Event</th><th>Stage</th><th>Date and time</th><th>Estimate</th></tr></thead><tbody id="active-rental-rows"></tbody></table></div>
                 </article>
-                <article class="card"><h2>Past Rentals</h2><div class="table-wrap"><table><thead><tr><th>ID</th><th>Performer</th><th>Date</th><th>Status</th></tr></thead><tbody><tr><td colspan="4">No archived records loaded.</td></tr></tbody></table></div></article>
+                <article class="card"><h2>Upcoming Rentals</h2><p>Approved reservations scheduled in the future</p><div class="table-wrap"><table><thead><tr><th>ID</th><th>Performer</th><th>Event</th><th>Stage</th><th>Date and time</th><th>Estimate</th></tr></thead><tbody id="upcoming-rental-rows"></tbody></table></div></article>
+                <article class="card"><h2>Past and Closed Requests</h2><p>Completed approved rentals, rejected or cancelled requests, and expired pending requests</p><div class="table-wrap"><table><thead><tr><th>ID</th><th>Performer</th><th>Event</th><th>Stage</th><th>Date and time</th><th>Status</th></tr></thead><tbody id="past-rental-rows"></tbody></table></div></article>
             </section>
             <section class="screen" id="rates">
-                <div class="section-head"><div><span class="eyebrow">Pricing</span><h1>Stage Rates <em>Management</em></h1><p>Daily rates and rental packages.</p></div><button type="button" class="primary" popovertarget="rate-preview">Edit base rate</button></div>
-                <article class="card"><span class="tag">Proposed base rate</span><h2>₱10,000 / day</h2><p>Current database rates have not been loaded.</p></article>
-                <div class="metrics">
-                    <article class="card"><span class="tag">Standard</span><h2>Single-day rental</h2><button type="button" class="secondary" popovertarget="package-preview">Edit package</button></article>
-                    <article class="card"><span class="tag">Weekend</span><h2>Multi-day rental</h2><button type="button" class="secondary" popovertarget="package-preview">Edit package</button></article>
-                    <article class="card"><span class="tag">Production</span><h2>Full production</h2><button type="button" class="secondary" popovertarget="package-preview">Edit package</button></article>
-                </div>
-                <article class="card"><h2>Performer Category Rate Matrix</h2><div class="table-wrap"><table><thead><tr><th>Performer type</th><th>Daily rate</th><th>Soundcheck</th><th>Overtime</th></tr></thead><tbody><tr><td colspan="4">No category rates loaded.</td></tr></tbody></table></div></article>
+                <div class="section-head"><div><span class="eyebrow">Pricing</span><h1>Stage Rates <em>Management</em></h1><p>Database hourly rates and stage schedule availability.</p></div><button type="button" class="secondary" id="refresh-stages">Refresh</button></div>
+                <p id="stage-state" role="status" aria-live="polite">Loading stages…</p>
+                <div class="table-wrap"><table><thead><tr><th>Stage</th><th>Capacity</th><th>Rate per hour</th><th>Status</th><th>Update rate</th></tr></thead><tbody id="stage-rows"></tbody></table></div>
+                <article class="card"><h2>Add available or blocked schedule</h2>
+                    <div class="schedule-form-grid">
+                        <div><label class="field-label" for="schedule-stage">Stage</label><select id="schedule-stage"></select></div>
+                        <div><label class="field-label" for="schedule-date">Date</label><input id="schedule-date" type="date" /></div>
+                        <div><label class="field-label" for="schedule-start">Start time</label><input id="schedule-start" type="time" /></div>
+                        <div><label class="field-label" for="schedule-end">End time</label><input id="schedule-end" type="time" /></div>
+                        <div><label class="field-label" for="schedule-status">Schedule status</label><select id="schedule-status"><option>Available</option><option>Blocked</option></select></div>
+                    </div>
+                    <button type="button" class="primary" id="save-schedule">Save schedule</button><p id="schedule-save-state" role="status"></p>
+                </article>
+                <article class="card"><div class="card-head"><div><h2>Stage Schedules</h2><p>Schedule rows loaded from the database</p></div><button type="button" class="secondary" id="refresh-schedules">Refresh</button></div>
+                    <div class="filters"><div><label class="field-label" for="schedule-filter-stage">Stage</label><select id="schedule-filter-stage"><option value="">All stages</option></select></div><div><label class="field-label" for="schedule-filter-status">Status</label><select id="schedule-filter-status"><option value="">All statuses</option><option>Available</option><option>Blocked</option><option>Booked</option></select></div><div><label class="field-label" for="schedule-filter-date">Date</label><input id="schedule-filter-date" type="date" /></div></div>
+                    <p id="schedule-list-state" role="status">Loading schedules...</p><div class="table-wrap"><table><thead><tr><th>Stage</th><th>Date</th><th>Start</th><th>End</th><th>Status</th></tr></thead><tbody id="schedule-rows"></tbody></table></div>
+                </article>
             </section>
             <section class="screen" id="cms">
-                <div class="section-head"><div><span class="eyebrow">Website</span><h1>Content Management <em>(CMS)</em></h1><p>Page content and global footer.</p></div><button type="button" class="primary" popovertarget="publish-preview">Publish preview</button></div>
+                <div class="section-head"><div><span class="eyebrow">Website</span><h1>Content Management <em>(CMS)</em></h1><p>Text content saved to the existing CMS table and displayed as encoded text.</p></div><button type="button" class="primary" id="save-cms">Save current page</button></div>
+                <p id="cms-state" role="status" aria-live="polite">Loading CMS content...</p>
                 <div class="editor">
                     <input type="radio" name="cms-tab" id="cms-home" checked /><label for="cms-home">Home</label>
                     <input type="radio" name="cms-tab" id="cms-about" /><label for="cms-about">About</label>
@@ -133,32 +159,45 @@
                         <label class="field-label" for="footer-destination">Link destination</label><input id="footer-destination" />
                     </div>
                 </div>
+                <p class="preview-note">Images and rich text are not stored in the current CMS schema.</p>
             </section>
             <section class="screen" id="system">
-                <div class="section-head"><div><span class="eyebrow">Administration</span><h1>System &amp; <em>Admin Access</em></h1><p>Administrator directory and system information.</p></div></div>
-                <div class="charts"><article class="card"><h2>Register Admins</h2>
-                    <label class="field-label" for="admin-id">Admin ID</label><input id="admin-id" />
-                    <label class="field-label" for="admin-name">Full name</label><input id="admin-name" />
-                    <label class="field-label" for="admin-email">Email address</label><input id="admin-email" type="email" />
-                    <label class="field-label" for="admin-number">Contact number</label><input id="admin-number" type="tel" />
-                    <div class="action-row"><button type="button" class="primary" popovertarget="admin-preview">Review details</button></div>
+                <div class="section-head"><div><span class="eyebrow">Administration</span><h1>System &amp; <em>Admin Access</em></h1><p>Administrator accounts, roles, and non-sensitive system information.</p></div><button type="button" class="secondary" id="refresh-admins">Refresh</button></div>
+                <div class="charts"><article class="card" id="admin-create-card"><h2>Create administrator</h2><p>Only a Super Admin can create accounts. Full name, email, phone, and account status are not columns in the current administrator schema.</p>
+                    <label class="field-label" for="admin-username">Username</label><input id="admin-username" maxlength="50" />
+                    <label class="field-label" for="admin-password">Password</label><input id="admin-password" type="password" maxlength="72" autocomplete="new-password" />
+                    <label class="field-label" for="admin-confirm-password">Confirm password</label><input id="admin-confirm-password" type="password" maxlength="72" autocomplete="new-password" />
+                    <label class="field-label" for="admin-role">Role</label><select id="admin-role"></select>
+                    <div class="action-row"><button type="button" class="primary" id="create-admin">Create administrator</button></div><p id="admin-save-state" role="status"></p>
                 </article>
-                <article class="card"><h2>Admin Profile</h2><p>No profile loaded.</p><hr><h2>System Information</h2><p>StageSync Reservation Management System</p><p>Server time unavailable.</p></article></div>
-                <article class="card"><h2>Admin Directory</h2><div class="table-wrap"><table><thead><tr><th>ID</th><th>Full name</th><th>Email</th><th>Created</th><th>Updated</th><th>Actions</th></tr></thead><tbody><tr><td colspan="6">No administrator records loaded.</td></tr></tbody></table></div></article>
+                <article class="card"><h2>Admin Profile</h2><p id="admin-profile-state" role="status">Loading profile...</p><dl class="admin-profile-list"><div><dt>Username</dt><dd id="admin-profile-username">-</dd></div><div><dt>Role</dt><dd id="admin-profile-role">-</dd></div><div><dt>Server date and time</dt><dd id="admin-server-time">-</dd></div></dl>
+                    <hr /><h2>System Information</h2><p id="system-state" role="status">Loading settings...</p><div id="system-settings"></div></article></div>
+                <article class="card"><h2>Admin Directory</h2><p id="admin-directory-state" role="status">Loading administrator records...</p><div class="table-wrap"><table><thead><tr><th>ID</th><th>Username</th><th>Role</th><th>Created</th><th>Updated</th><th>Actions</th></tr></thead><tbody id="admin-rows"></tbody></table></div></article>
             </section>
-            <p class="preview-note">Reservation, rate, CMS and administrator changes require backend support.</p>
         </main>
     </div>
-    <div class="dialog-panel" id="approve-preview" popover><span class="tag">Confirmation</span><h2>Approve reservation?</h2><p>Review the selected dates before approving.</p><button type="button" class="secondary" popovertarget="approve-preview" popovertargetaction="hide">Close</button></div>
-    <div class="dialog-panel" id="reject-preview" popover><span class="tag warning">Confirmation</span><h2>Reject reservation?</h2><p>Review the request before rejecting it.</p><button type="button" class="secondary" popovertarget="reject-preview" popovertargetaction="hide">Close</button></div>
-    <div class="dialog-panel" id="rate-preview" popover><h2>Update base rate</h2><p>Review the daily rate.</p><button type="button" class="secondary" popovertarget="rate-preview" popovertargetaction="hide">Close</button></div>
-    <div class="dialog-panel" id="package-preview" popover><h2>Edit stage package</h2><p>Review package terms before saving.</p><button type="button" class="secondary" popovertarget="package-preview" popovertargetaction="hide">Close</button></div>
-    <div class="dialog-panel" id="publish-preview" popover><h2>Publish public site updates?</h2><p>Review changes to the selected page.</p><button type="button" class="secondary" popovertarget="publish-preview" popovertargetaction="hide">Close</button></div>
-    <div class="dialog-panel" id="admin-preview" popover><h2>Review admin information</h2><p>Check the entered details before registration.</p><button type="button" class="secondary" popovertarget="admin-preview" popovertargetaction="hide">Close</button></div>
-    <div class="dialog-panel" id="signout-preview" popover><h2>Sign out of StageSync?</h2><p>Unsubmitted changes may be lost.</p><button type="button" class="secondary" popovertarget="signout-preview" popovertargetaction="hide">Close</button></div>
-    <div class="dialog-panel" id="report-preview" popover><h2>Revenue report</h2><p>No revenue data loaded.</p><button type="button" class="secondary" popovertarget="report-preview" popovertargetaction="hide">Close</button></div>
     <script src="@Url.Content("~/Scripts/StageSyncScripts/AdminPanel.js")"
             data-performers="@Url.Action("GetAccounts", "Modules")"
-            data-announcements="@Url.Action("AdminAnnouncements", "Modules")"></script>
+            data-dashboard="@Url.Action("AdminDashboardSummary", "Modules")"
+            data-announcements="@Url.Action("AdminAnnouncements", "Modules")"
+            data-save-announcement="@Url.Action("SaveAnnouncement", "Modules")"
+            data-reservations="@Url.Action("AdminReservations", "Modules")"
+            data-process-reservation="@Url.Action("ProcessReservation", "Modules")"
+            data-performer-status="@Url.Action("SetPerformerStatus", "Modules")"
+            data-stages="@Url.Action("AdminStages", "Modules")"
+            data-stage-rate="@Url.Action("UpdateStageRate", "Modules")"
+            data-save-schedule="@Url.Action("CreateStageSchedule", "Modules")"
+            data-logout="@Url.Action("AdminLogout", "Modules")"
+            data-schedules="@Url.Action("AdminSchedules", "Modules")"
+            data-report="@Url.Action("AdminEstimateReport", "Modules")"
+            data-performer-types="@Url.Action("PerformerTypes", "Modules")"
+            data-admin-profile="@Url.Action("AdminProfile", "Modules")"
+            data-admin-directory="@Url.Action("AdminDirectory", "Modules")"
+            data-admin-roles="@Url.Action("AdminRoles", "Modules")"
+            data-create-admin="@Url.Action("CreateAdministrator", "Modules")"
+            data-update-admin-role="@Url.Action("UpdateAdministratorRole", "Modules")"
+            data-system-information="@Url.Action("SystemInformation", "Modules")"
+            data-cms-contents="@Url.Action("AdminCmsContents", "Modules")"
+            data-save-cms="@Url.Action("SaveCmsContent", "Modules")"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-﻿@{
+@{
     Layout = "~/Views/Shared/_StageSyncLayout.cshtml";
 }
 
@@ -123,31 +123,9 @@
         </div>
     </div>
 
-    <div class="row" ng-init="loadRegisteredAccounts()">
-        <div class="col s12">
-            <div class="glass-card glass-card-body">
-                <h5>Registered Accounts</h5>
-                <p role="status" aria-live="polite">{{registeredAccountsMessage}}</p>
-                <div class="responsive-table">
-                    <table class="highlight stagesync-table">
-                        <thead><tr><th>ID</th><th>Username</th><th>Full Name</th><th>Performer Type</th></tr></thead>
-                        <tbody>
-                            <tr ng-repeat="account in registeredAccounts track by account.id">
-                                <td>{{account.id}}</td>
-                                <td>{{account.username}}</td>
-                                <td>{{account.firstname}} {{account.lastname}}</td>
-                                <td>{{account.performertype}}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <div class="center-align" style="margin-top: 20px;">
         <a href="@Url.Action("LoginPage", "Modules")" class="btn-outline-lime" style="padding: 10px 24px; text-decoration: none;">
-            ← Back to Login
+            ? Back to Login
         </a>
     </div>
 

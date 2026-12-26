@@ -1075,6 +1075,8 @@
     <Content Include="Views\Modules\LogInPage.cshtml" />
     <Content Include="Views\Modules\ContactPage.cshtml" />
     <Content Include="Views\Modules\RegistrationPage.cshtml" />
+    <Content Include="Views\Modules\AdminPage.cshtml" />
+    <Content Include="Views\Modules\ReservationPage.cshtml" />
     <Content Include="Views\Shared\AdminPanel.cshtml" />
     <Content Include="Views\Shared\_StageSyncLayout.cshtml" />
     <Content Include="Views\Shared\_AuthStageSyncLayout.cshtml" />
