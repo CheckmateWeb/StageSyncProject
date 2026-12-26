@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css" />
 
    
-    <link rel="stylesheet" href="~/Content/StageSyncStyle.css?v=9" />
+    <link rel="stylesheet" href="~/Content/StageSyncStyle.css?v=12" />
 </head>
 <body ng-app="StageSyncModule" ng-controller="StageSyncController" ng-cloak>
 
@@ -27,13 +27,13 @@
    
     <nav class="stagesync-navbar">
         <div class="nav-wrapper container">
-            <a href="/Modules/HomePage" class="brand-logo">StageSync</a>
+            <a href="@Url.Action("HomePage", "Modules")" class="brand-logo">StageSync</a>
             <ul class="right hide-on-med-and-down">
-                <li><a href="/Modules/HomePage">Home</a></li>
-                <li><a href="/Modules/AboutPage">About</a></li>
-                <li><a href="/Modules/ContactPage">Contact</a></li>
+                <li><a href="@Url.Action("HomePage", "Modules")">Home</a></li>
+                <li><a href="@Url.Action("AboutPage", "Modules")">About</a></li>
+                <li><a href="@Url.Action("ContactPage", "Modules")">Contact</a></li>
                 <li class="nav-signin-item">
-                    <a href="/Modules/LoginPage" class="btn waves-effect btn-nav-signin">Sign In</a>
+                    <a href="@Url.Action("LoginPage", "Modules")" class="btn waves-effect btn-nav-signin">Sign In</a>
                 </li>
             </ul>
         </div>
@@ -65,10 +65,10 @@
                         Quick Links
                     </h6>
                     <ul style="margin: 10px 0 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 15px; list-style: none;">
-                        <li><a href="/Modules/HomePage">Home Console</a></li>
-                        <li><a href="/Modules/AboutPage">About System</a></li>
-                        <li><a href="/Modules/ContactPage">Get in Touch</a></li>
-                        <li><a href="/Modules/RegistrationPage">Performer Register</a></li>
+                        <li><a href="@Url.Action("HomePage", "Modules")">Home Console</a></li>
+                        <li><a href="@Url.Action("AboutPage", "Modules")">About System</a></li>
+                        <li><a href="@Url.Action("ContactPage", "Modules")">Get in Touch</a></li>
+                        <li><a href="@Url.Action("RegistrationPage", "Modules")">Performer Register</a></li>
                     </ul>
                 </div>
 

@@ -1,0 +1,9 @@
+{
+    "adminID":  1,
+    "username":  "admin",
+    "passwordHash":  "$2y$12$ZSfTG.GhJf72Xrp2H/ylQenWmDhA.babjeFB3uXHcg.B6Y23h/Hia",
+    "role":  "Super Admin",
+    "roleID":  2,
+    "createdAt":  null,
+    "updatedAt":  "\/Date(1798263589000)\/"
+}

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>StageSync Admin Panel · Design Preview</title>
+    <link rel="stylesheet" href="../Content/StageSyncTokens.css">
+    <link rel="stylesheet" href="admin-panel-preview.css">
+</head>
+<body>
+    <header class="console-header">
+        <div class="console-brand"><img src="../Content/Images/stagesync-logo.png" alt=""><strong>StageSync</strong><span class="tag">Admin panel</span></div>
+        <div class="header-meta"><span class="tag online">Design preview</span><span class="avatar">AR</span><span>Admin workspace</span></div>
+    </header>
+    <div class="console">
+        <aside class="sidebar">
+            <div class="side-brand"><img src="../Content/Images/stagesync-logo.png" alt=""><div><b>StageSync</b><small>Reservation management</small></div></div>
+            <nav aria-label="Admin sections">
+                <a href="#dashboard">Dashboard</a>
+                <a href="#reservations">Reservation System</a>
+                <a href="#rates">Stage Rates Management</a>
+                <a href="#cms">Content Management</a>
+                <a href="#system">System &amp; Admin Access</a>
+            </nav>
+            <div class="profile"><span class="avatar">AR</span><div><b>Admin workspace</b><small>Design preview</small></div></div>
+        </aside>
+        <main class="workspace">
+            <section class="screen" id="dashboard">
+                <div class="section-head"><div><span class="eyebrow">Overview</span><h1>Operations <em>Dashboard</em></h1><p>Reservation activity, revenue and booking trends.</p></div><a class="primary" href="#reservations">View reservations</a></div>
+                <div class="metrics">
+                    <article class="card"><small>Total reservations</small><strong>—</strong><span class="tag">All records</span></article>
+                    <article class="card"><small>Total revenue</small><strong>—</strong><span class="tag">PHP</span></article>
+                    <article class="card"><small>Pending reservations</small><strong>—</strong><span class="tag">Awaiting review</span></article>
+                </div>
+                <div class="charts">
+                    <article class="card"><h2>Weekly Booking Trend</h2><p>Booking activity by week</p><div class="chart-empty">No data loaded</div></article>
+                    <article class="card"><h2>Revenue Breakdown</h2><p>Revenue by category</p><div class="donut">No data</div></article>
+                </div>
+                <article class="card"><h2>Reservations by Performer Type</h2><p>Solo Artist · Band · DJ · Instrumentalist · Production</p><div class="bar-empty">No category totals loaded</div></article>
+                <article class="card"><h2>Recent Reservations</h2><div class="table-wrap"><table><thead><tr><th>ID</th><th>Performer</th><th>Date</th><th>Type</th><th>Status</th></tr></thead><tbody><tr><td colspan="5">No reservations loaded.</td></tr></tbody></table></div></article>
+            </section>
+            <section class="screen" id="reservations">
+                <div class="section-head"><div><span class="eyebrow">Bookings</span><h1>Reservation <em>System</em></h1><p>Review pending requests and confirmed rentals.</p></div></div>
+                <div class="filters">Performer type <span class="tag selected">All</span><span class="tag">Solo Artist</span><span class="tag">Band</span><span class="tag">DJ</span><span class="tag">Instrumentalist</span><span class="tag">Production</span></div>
+                <article class="card"><h2>Reservation Requests</h2><p>Pending requests and date availability</p><div class="table-wrap"><table><thead><tr><th>Name</th><th>Dates</th><th>Performer type</th><th>Availability</th><th>Action</th></tr></thead><tbody><tr><td colspan="5">No requests loaded.</td></tr></tbody></table></div></article>
+                <article class="card"><h2>Active &amp; Upcoming Rentals</h2><p>Confirmed bookings and archived records</p><div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Number</th><th>Type</th><th>Date</th></tr></thead><tbody><tr><td colspan="6">No rentals loaded.</td></tr></tbody></table></div></article>
+                <details class="example"><summary>Confirmation and success preview</summary><div><span class="tag">Confirmation</span><h2>Approve reservation?</h2><p>Review the selected dates before approving the request.</p><span class="tag">Cancel</span> <span class="tag selected">Approve</span><hr><span class="tag online">Success</span><p>Reservation approved.</p></div></details>
+                <details class="example"><summary>Rejection preview</summary><div><span class="tag warning">Confirmation</span><h2>Reject reservation?</h2><p>The request will leave the pending list after rejection.</p><span class="tag">Cancel</span> <span class="tag danger">Reject</span></div></details>
+            </section>
+            <section class="screen" id="rates">
+                <div class="section-head"><div><span class="eyebrow">Pricing</span><h1>Stage Rates <em>Management</em></h1><p>Daily rates and rental packages.</p></div></div>
+                <article class="card"><span class="tag">Proposed base rate</span><h2>₱10,000 / day</h2><p>Current database rates have not been loaded.</p></article>
+                <div class="metrics"><article class="card"><h2>Standard</h2><p>Single-day stage rental</p></article><article class="card"><h2>Weekend</h2><p>Multi-day rental package</p></article><article class="card"><h2>Production</h2><p>Full production package</p></article></div>
+                <details class="example"><summary>Rate edit preview</summary><div><h2>Update base rate</h2><p>Review the daily rate before saving changes.</p><span class="tag">Cancel</span> <span class="tag selected">Save</span></div></details>
+            </section>
+            <section class="screen" id="cms">
+                <div class="section-head"><div><span class="eyebrow">Website</span><h1>Content Management <em>(CMS)</em></h1><p>Home, About, Contact and global footer content.</p></div></div>
+                <div class="filters"><span class="tag selected">Home</span><span class="tag">About</span><span class="tag">Contact</span><span class="tag">Footer</span></div>
+                <div class="charts"><article class="card"><h2>Home Page Content</h2><p>Hero headline, description and call to action.</p><div class="field-preview">Hero headline</div><div class="field-preview">Hero description</div><div class="field-preview">CTA label</div></article>
+                <article class="card"><h2>Hero Stage Image</h2><img class="hero-preview" src="../Content/Images/stagesync-concert.webp" alt="Concert background"></article></div>
+                <details class="example"><summary>Publish confirmation preview</summary><div><h2>Publish public site updates?</h2><p>Review the selected page changes before publishing.</p><span class="tag">Keep editing</span> <span class="tag selected">Publish updates</span></div></details>
+                <details class="example"><summary>About, Contact and Footer editor previews</summary><div><h2>About Page</h2><div class="field-preview">System overview</div><div class="field-preview">Platform details</div><h2>Contact Page</h2><div class="field-preview">Communication channels</div><h2>Global Footer</h2><div class="field-preview">Link label and destination</div></div></details>
+            </section>
+            <section class="screen" id="system">
+                <div class="section-head"><div><span class="eyebrow">Administration</span><h1>System &amp; <em>Admin Access</em></h1><p>Administrator directory and system information.</p></div></div>
+                <div class="charts"><article class="card"><h2>Register Admins</h2><p>Administrator form preview</p><div class="field-preview">Admin ID</div><div class="field-preview">Full name</div><div class="field-preview">Email address</div><div class="field-preview">Contact number</div></article>
+                <article class="card"><h2>Admin Profile</h2><p>No profile loaded.</p><hr><h2>System Information</h2><p>StageSync Reservation Management System</p></article></div>
+                <article class="card"><h2>Admin Directory</h2><div class="table-wrap"><table><thead><tr><th>ID</th><th>Full name</th><th>Email</th><th>Created</th><th>Updated</th><th>Actions</th></tr></thead><tbody><tr><td colspan="6">No administrator records loaded.</td></tr></tbody></table></div></article>
+                <details class="example"><summary>Directory update and removal preview</summary><div><span class="tag warning">Confirmation</span><h2>Review administrator changes</h2><div class="field-preview">Full name</div><div class="field-preview">Email address</div><span class="tag">Cancel</span> <span class="tag selected">Save changes</span><hr><span class="tag danger">Remove administrator</span></div></details>
+                <details class="example"><summary>Sign out confirmation preview</summary><div><h2>Sign out of StageSync?</h2><p>Unsubmitted changes will not be kept.</p><span class="tag">Stay signed in</span> <span class="tag selected">Sign out</span></div></details>
+            </section>
+            <p class="preview-note">Visual reference only. No live records or actions are connected.</p>
+        </main>
+    </div>
+</body>
+</html>

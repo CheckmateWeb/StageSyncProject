@@ -10,6 +10,8 @@ namespace StageSync.Models.Maps
         {
             HasKey(k => k.stageID);
             ToTable("tbl_stages");
+            Property(p => p.status).IsRequired().HasMaxLength(20);
+            Property(p => p.statusID).IsOptional();
         }
     }
 }

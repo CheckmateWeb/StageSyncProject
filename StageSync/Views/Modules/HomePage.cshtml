@@ -4,11 +4,23 @@
 }
 
 <div class="hero-container bg-home">
+    <p class="ss-hero-kicker">WELCOME TO STAGESYNC</p>
     <h1 class="hero-title">
-        WELCOME TO<br />
-        STAGESYNC
+        Book the stage.<br />
+        Own the show.
     </h1>
-    <a href="/Modules/RegistrationPage" class="btn waves-effect btn-lime btn-hero-register">
-        REGISTER NOW
-    </a>
+    <p class="ss-hero-description">Reserve a stage, coordinate your crew, and keep every booking in one place.</p>
+    <div class="ss-hero-actions">
+        <a href="@Url.Action("RegistrationPage", "Modules")" class="btn waves-effect btn-lime btn-hero-register">REGISTER NOW</a>
+        <a href="@Url.Action("AboutPage", "Modules")" class="ss-hero-secondary">About StageSync</a>
+    </div>
 </div>
+<section class="ss-home-steps">
+    <p class="ss-kicker">FROM REQUEST TO SHOWTIME</p>
+    <h2>How StageSync works</h2>
+    <div class="ss-step-grid">
+        <article><span>01</span><h3>Create a performer account</h3><p>Register your performer details to get started.</p></article>
+        <article><span>02</span><h3>Request your dates</h3><p>Plan your stage rental and submit it for review.</p></article>
+        <article><span>03</span><h3>Get ready for showtime</h3><p>Coordinate your confirmed booking with the stage team.</p></article>
+    </div>
+</section>

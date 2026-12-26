@@ -10,6 +10,8 @@ namespace StageSync.Models.Maps
         {
             HasKey(k => k.bookingID);
             ToTable("tbl_booking_requests");
+            Property(p => p.status).IsRequired().HasMaxLength(30);
+            Property(p => p.statusID).IsOptional();
         }
     }
 }

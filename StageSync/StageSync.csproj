@@ -176,6 +176,7 @@
     <Compile Include="App_Start\BundleConfig.cs" />
     <Compile Include="App_Start\FilterConfig.cs" />
     <Compile Include="App_Start\RouteConfig.cs" />
+    <Compile Include="Controllers\AdminPanelController.cs" />
     <Compile Include="Controllers\HomeController.cs" />
     <Compile Include="Controllers\ModulesController.cs" />
     <Compile Include="Global.asax.cs">
@@ -183,24 +184,34 @@
     </Compile>
     <Compile Include="Models\Context\StageSyncContext.cs" />
     <Compile Include="Models\Context\StageSyncMySqlConfiguration.cs" />
+    <Compile Include="Models\Maps\TblAdminRolesMap.cs" />
     <Compile Include="Models\Maps\TblAdminSessionsMap.cs" />
     <Compile Include="Models\Maps\TblAdminsMap.cs" />
     <Compile Include="Models\Maps\TblAnnouncementsMap.cs" />
     <Compile Include="Models\Maps\TblBookingRequestsMap.cs" />
+    <Compile Include="Models\Maps\TblBookingStatusesMap.cs" />
     <Compile Include="Models\Maps\TblCmsContentsMap.cs" />
     <Compile Include="Models\Maps\TblPerformersMap.cs" />
+    <Compile Include="Models\Maps\TblPerformerStatusesMap.cs" />
     <Compile Include="Models\Maps\TblPerformerTypesMap.cs" />
+    <Compile Include="Models\Maps\TblScheduleStatusesMap.cs" />
     <Compile Include="Models\Maps\TblStageSchedulesMap.cs" />
+    <Compile Include="Models\Maps\TblStageStatusesMap.cs" />
     <Compile Include="Models\Maps\TblStagesMap.cs" />
     <Compile Include="Models\Maps\TblSystemSettingsMap.cs" />
+    <Compile Include="Models\Tables\TblAdminRolesModel.cs" />
     <Compile Include="Models\Tables\TblAdminSessionsModel.cs" />
     <Compile Include="Models\Tables\TblAdminsModel.cs" />
     <Compile Include="Models\Tables\TblAnnouncementsModel.cs" />
     <Compile Include="Models\Tables\TblBookingRequestsModel.cs" />
+    <Compile Include="Models\Tables\TblBookingStatusesModel.cs" />
     <Compile Include="Models\Tables\TblCmsContentsModel.cs" />
     <Compile Include="Models\Tables\TblPerformersModel.cs" />
+    <Compile Include="Models\Tables\TblPerformerStatusesModel.cs" />
     <Compile Include="Models\Tables\TblPerformerTypesModel.cs" />
+    <Compile Include="Models\Tables\TblScheduleStatusesModel.cs" />
     <Compile Include="Models\Tables\TblStageSchedulesModel.cs" />
+    <Compile Include="Models\Tables\TblStageStatusesModel.cs" />
     <Compile Include="Models\Tables\TblStagesModel.cs" />
     <Compile Include="Models\Tables\TblSystemSettingsModel.cs" />
     <Compile Include="Models\UserModel.cs" />
@@ -228,6 +239,11 @@
     <Content Include="Content\Images\pexels-kelly-19452357.jpg" />
     <Content Include="Content\Images\Studio.jpg" />
     <Content Include="Content\Images\studios.png" />
+    <Content Include="Content\AdminPanel.css" />
+    <Content Include="Content\StageSyncTokens.css" />
+    <Content Include="Content\Images\stagesync-logo.png" />
+    <Content Include="Content\Images\stagesync-concert.webp" />
+    <Content Include="Content\Images\concert_bg.jpeg" />
     <Content Include="Content\StageSyncStyle.css" />
     <Content Include="favicon.ico" />
     <Content Include="Global.asax" />
@@ -1028,6 +1044,7 @@
     <Content Include="Scripts\modernizr-2.8.3.js" />
     <Content Include="Scripts\sitemap.xml" />
     <Content Include="Scripts\StageSyncScripts\Controller.js" />
+    <Content Include="Scripts\StageSyncScripts\AdminPanel.js" />
     <Content Include="Scripts\StageSyncScripts\Module.js" />
     <Content Include="Scripts\StageSyncScripts\Service.js" />
     <Content Include="Scripts\test-bundles\angular-aria.js" />
@@ -1058,6 +1075,7 @@
     <Content Include="Views\Modules\LogInPage.cshtml" />
     <Content Include="Views\Modules\ContactPage.cshtml" />
     <Content Include="Views\Modules\RegistrationPage.cshtml" />
+    <Content Include="Views\Shared\AdminPanel.cshtml" />
     <Content Include="Views\Shared\_StageSyncLayout.cshtml" />
     <Content Include="Views\Shared\_AuthStageSyncLayout.cshtml" />
   </ItemGroup>

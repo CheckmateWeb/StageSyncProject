@@ -12,8 +12,9 @@ namespace StageSync.Models.Tables
         public int attendees { get; set; }
         public decimal totalAmount { get; set; }
         public string status { get; set; }
+        public int? statusID { get; set; }
         public string remarks { get; set; }
-        public DateTime updatedAt { get; set; }
-        public DateTime createdAt { get; set; }
+        public DateTime? updatedAt { get; set; }
+        public DateTime? createdAt { get; set; }
     }
 }

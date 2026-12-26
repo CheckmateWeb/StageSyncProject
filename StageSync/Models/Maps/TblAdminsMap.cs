@@ -10,6 +10,8 @@ namespace StageSync.Models.Maps
         {
             HasKey(k => k.adminID);
             ToTable("tbl_admins");
+            Property(p => p.role).IsRequired().HasMaxLength(30);
+            Property(p => p.roleID).IsOptional();
         }
     }
 }

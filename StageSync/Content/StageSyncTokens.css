@@ -1,0 +1,31 @@
+:root {
+    --ss-concert-image: url('Images/concert_bg.jpeg');
+    --ss-logo-image: url('Images/stagesync-logo.png');
+    --ss-canvas: #f7f2ee;
+    --ss-surface: #ffffff;
+    --ss-surface-muted: #f6f0eb;
+    --ss-ink: #202c34;
+    --ss-text: #46545d;
+    --ss-muted: #687782;
+    --ss-border: #eadfd7;
+    --ss-primary: #bb3909;
+    --ss-primary-hover: #972c06;
+    --ss-tint: #fce9df;
+    --ss-success: #19734d;
+    --ss-success-tint: #e4f4eb;
+    --ss-danger: #b42318;
+    --ss-danger-tint: #fce8e6;
+    --ss-space-1: 4px;
+    --ss-space-2: 8px;
+    --ss-space-3: 12px;
+    --ss-space-4: 16px;
+    --ss-space-6: 24px;
+    --ss-space-8: 32px;
+    --ss-radius-sm: 8px;
+    --ss-radius-md: 14px;
+    --ss-radius-lg: 20px;
+    --ss-radius-pill: 999px;
+    --ss-font-body: 'Inter', 'Segoe UI', Arial, sans-serif;
+    --ss-font-heading: 'Syne', 'Segoe UI', Arial, sans-serif;
+    --ss-shadow: 0 4px 18px rgba(78, 41, 20, .08);
+}
