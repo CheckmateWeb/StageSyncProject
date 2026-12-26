@@ -47,7 +47,7 @@
         <main class="workspace">
             <section class="screen" id="dashboard">
                 <div class="section-head"><div><span class="eyebrow">Overview</span><h1>Operations <em>Dashboard</em></h1><p>Reservation activity, revenue and booking trends.</p></div>
-                    <button type="button" class="primary" id="show-report">Booking estimate report</button>
+                    <div class="action-row"><button type="button" class="secondary" id="refresh-dashboard">Refresh</button><button type="button" class="primary" id="show-report">Booking estimate report</button></div>
                 </div>
                 <div class="metrics">
                     <article class="card"><small>Total registered performers</small><strong id="performer-count">-</strong><span class="tag">Directory</span></article>
@@ -141,20 +141,20 @@
                     <input type="radio" name="cms-tab" id="cms-contact" /><label for="cms-contact">Contact</label>
                     <input type="radio" name="cms-tab" id="cms-footer" /><label for="cms-footer">Footer</label>
                     <div class="editor-page home-editor card"><h2>Home Page Content</h2>
-                        <label class="field-label" for="hero-headline">Hero headline</label><input id="hero-headline" placeholder="Headline" />
-                        <label class="field-label" for="hero-description">Hero description</label><textarea id="hero-description" rows="4" placeholder="Description"></textarea>
-                        <label class="field-label" for="hero-cta">CTA label</label><input id="hero-cta" placeholder="Button label" />
+                        <label class="field-label" for="hero-headline">Hero headline</label><input id="hero-headline" maxlength="10000" placeholder="Headline" />
+                        <label class="field-label" for="hero-description">Hero description</label><textarea id="hero-description" maxlength="10000" rows="4" placeholder="Description"></textarea>
+                        <label class="field-label" for="hero-cta">CTA label</label><input id="hero-cta" maxlength="10000" placeholder="Button label" />
                         <img class="hero-preview" src="@Url.Content("~/Content/Images/concert_bg.jpeg")" alt="Concert background" />
                     </div>
-                    <div class="editor-page about-editor card"><h2>About Page</h2><label class="field-label" for="about-overview">System overview</label><textarea id="about-overview" rows="5"></textarea></div>
+                    <div class="editor-page about-editor card"><h2>About Page</h2><label class="field-label" for="about-overview">System overview</label><textarea id="about-overview" maxlength="10000" rows="5"></textarea></div>
                     <div class="editor-page contact-editor card"><h2>Contact Page</h2>
-                        <label class="field-label" for="contact-email">Support email</label><input id="contact-email" type="email" />
-                        <label class="field-label" for="contact-hotline">Hotline</label><input id="contact-hotline" type="tel" />
-                        <label class="field-label" for="contact-location">Control room</label><input id="contact-location" />
+                        <label class="field-label" for="contact-email">Support email</label><input id="contact-email" type="email" maxlength="10000" />
+                        <label class="field-label" for="contact-hotline">Hotline</label><input id="contact-hotline" type="tel" maxlength="10000" />
+                        <label class="field-label" for="contact-location">Control room</label><input id="contact-location" maxlength="10000" />
                     </div>
-                    <div class="editor-page footer-editor card"><h2>Global Footer</h2><label class="field-label" for="footer-description">Description</label><textarea id="footer-description" rows="3"></textarea>
-                        <label class="field-label" for="footer-link">Link label</label><input id="footer-link" />
-                        <label class="field-label" for="footer-destination">Link destination</label><input id="footer-destination" />
+                    <div class="editor-page footer-editor card"><h2>Global Footer</h2><label class="field-label" for="footer-description">Description</label><textarea id="footer-description" maxlength="10000" rows="3"></textarea>
+                        <label class="field-label" for="footer-link">Link label</label><input id="footer-link" maxlength="10000" />
+                        <label class="field-label" for="footer-destination">Link destination</label><input id="footer-destination" maxlength="10000" />
                     </div>
                 </div>
                 <p class="preview-note">Images and rich text are not stored in the current CMS schema.</p>
@@ -174,6 +174,7 @@
             </section>
         </main>
     </div>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="@Url.Content("~/Scripts/StageSyncScripts/AdminPanel.js")"
             data-performers="@Url.Action("GetAccounts", "Modules")"
             data-dashboard="@Url.Action("AdminDashboardSummary", "Modules")"

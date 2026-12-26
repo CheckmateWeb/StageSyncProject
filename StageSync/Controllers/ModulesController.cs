@@ -90,7 +90,13 @@ namespace StageSync.Controllers
         {
             Response.StatusCode = 401;
             Response.TrySkipIisCustomErrors = true;
-            return Json(new { message = "Administrator authentication required." }, JsonRequestBehavior.AllowGet);
+            return Json(new { message = "Authentication required or the session has expired." }, JsonRequestBehavior.AllowGet);
+        }
+        private ActionResult JsonFailure(int statusCode, string message)
+        {
+            Response.StatusCode = statusCode;
+            Response.TrySkipIisCustomErrors = true;
+            return Json(new { message = message });
         }
         private ActionResult Forbidden(string message)
         {
@@ -430,7 +436,7 @@ namespace StageSync.Controllers
             using (var db = new StageSyncContext())
             {
                 if (CurrentAdmin(db) == null) return Denied();
-                if (hourlyRate < 0 || hourlyRate > 99999999.99m) return new HttpStatusCodeResult(400);
+                if (stageID <= 0 || hourlyRate < 0 || hourlyRate > 99999999.99m) return JsonFailure(400, "Enter a valid stage and rate from 0 to 99,999,999.99.");
                 var stage = db.tbl_stages.SingleOrDefault(s => s.stageID == stageID);
                 if (stage == null) return HttpNotFound();
                 stage.hourlyRate = decimal.Round(hourlyRate, 2); stage.updatedAt = DateTime.UtcNow; db.SaveChanges();
@@ -451,11 +457,11 @@ namespace StageSync.Controllers
                 if (input == null || input.stageID <= 0 || !DateTime.TryParseExact(input.date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date) || date.Date < philippinesNow.Date ||
                     !TimeSpan.TryParse(input.startTime, out start) || !TimeSpan.TryParse(input.endTime, out end) || end <= start || start.TotalHours >= 24 || end.TotalHours > 24 ||
                     (date.Date == philippinesNow.Date && start <= philippinesNow.TimeOfDay) ||
-                    (input.status != "Available" && input.status != "Blocked")) return new HttpStatusCodeResult(400);
+                    (input.status != "Available" && input.status != "Blocked")) return JsonFailure(400, "Choose an open stage, future Philippine date, valid time range, and Available or Blocked status.");
                 if (!db.tbl_stages.Any(s => s.stageID == input.stageID && (s.statusID.HasValue
-                    ? db.tbl_stage_statuses.Any(status => status.statusID == s.statusID.Value && status.statusName == "Open") : s.status == "Open"))) return new HttpStatusCodeResult(400);
+                    ? db.tbl_stage_statuses.Any(status => status.statusID == s.statusID.Value && status.statusName == "Open") : s.status == "Open"))) return JsonFailure(400, "The selected stage is closed or unavailable.");
                 var scheduleStatus = db.tbl_schedule_statuses.SingleOrDefault(s => s.statusName == input.status);
-                if (scheduleStatus == null) return new HttpStatusCodeResult(500);
+                if (scheduleStatus == null) return JsonFailure(500, "The selected schedule status is not configured.");
                 using (var tx = db.Database.BeginTransaction())
                 {
                     db.Database.SqlQuery<int>("SELECT stageID FROM tbl_stages WHERE stageID = @p0 FOR UPDATE", input.stageID).FirstOrDefault();
@@ -529,12 +535,12 @@ namespace StageSync.Controllers
                 if (!CanManageAnnouncements(db, admin)) return Forbidden("CMS management requires Admin or Super Admin.");
                 var allowed = input == null ? null : CmsSections(input.pageName);
                 if (allowed == null || String.IsNullOrWhiteSpace(input.sectionKey) || !allowed.Contains(input.sectionKey) ||
-                    String.IsNullOrWhiteSpace(input.contentValue) || input.contentValue.Length > 10000) return new HttpStatusCodeResult(400);
+                    String.IsNullOrWhiteSpace(input.contentValue) || input.contentValue.Length > 10000) return JsonFailure(400, "Choose a supported content field and enter text up to 10,000 characters.");
                 var value = input.contentValue.Trim();
-                if (input.pageName == "Contact" && input.sectionKey == "support-email" && !new EmailAddressAttribute().IsValid(value)) return new HttpStatusCodeResult(400);
+                if (input.pageName == "Contact" && input.sectionKey == "support-email" && !new EmailAddressAttribute().IsValid(value)) return JsonFailure(400, "Enter a valid support email address.");
                 if (input.pageName == "Footer" && input.sectionKey == "link-destination" &&
                     !Url.IsLocalUrl(value) && !(Uri.TryCreate(value, UriKind.Absolute, out Uri destination) && (destination.Scheme == Uri.UriSchemeHttp || destination.Scheme == Uri.UriSchemeHttps)))
-                    return new HttpStatusCodeResult(400);
+                    return JsonFailure(400, "Enter a local or HTTP/HTTPS footer link destination.");
                 var item = db.tbl_cms_contents.SingleOrDefault(c => c.pageName == input.pageName && c.sectionKey == input.sectionKey);
                 if (item == null)
                 {
@@ -595,10 +601,10 @@ namespace StageSync.Controllers
                 if (!CanManageAdministrators(db, actor)) return Forbidden("Only a Super Admin can create administrator accounts.");
                 username = (username ?? "").Trim();
                 if (username.Length < 3 || username.Length > 50 || String.IsNullOrEmpty(password) || password != confirmPassword ||
-                    Encoding.UTF8.GetByteCount(password) < 12 || Encoding.UTF8.GetByteCount(password) > 72) return new HttpStatusCodeResult(400, "Check the username and password confirmation/length.");
+                    Encoding.UTF8.GetByteCount(password) < 12 || Encoding.UTF8.GetByteCount(password) > 72) return JsonFailure(400, "Check the username and matching password length of 12-72 UTF-8 bytes.");
                 var role = db.tbl_admin_roles.SingleOrDefault(r => r.roleName == roleName);
-                if (role == null) return new HttpStatusCodeResult(400);
-                if (db.tbl_admins.Any(a => a.username == username)) return new HttpStatusCodeResult(409, "Username already exists.");
+                if (role == null) return JsonFailure(400, "Choose a valid administrator role.");
+                if (db.tbl_admins.Any(a => a.username == username)) return JsonFailure(409, "Administrator username already exists.");
                 byte[] salt = new byte[16];
                 using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(salt);
                 string hash = OpenBsdBCrypt.Generate(password.ToCharArray(), salt, 12);
@@ -606,7 +612,7 @@ namespace StageSync.Controllers
                     createdAt = DateTime.UtcNow, updatedAt = DateTime.UtcNow };
                 db.tbl_admins.Add(item);
                 try { db.SaveChanges(); }
-                catch (System.Data.Entity.Infrastructure.DbUpdateException) { return new HttpStatusCodeResult(409, "Administrator username already exists."); }
+                catch (System.Data.Entity.Infrastructure.DbUpdateException) { return JsonFailure(409, "Administrator username already exists."); }
                 return Json(new { message = "Administrator account created." });
             }
         }
@@ -619,16 +625,21 @@ namespace StageSync.Controllers
                 var actor = CurrentAdmin(db);
                 if (actor == null) return Denied();
                 if (!CanManageAdministrators(db, actor)) return Forbidden("Only a Super Admin can manage administrator roles.");
-                var item = db.tbl_admins.SingleOrDefault(a => a.adminID == id);
                 var role = db.tbl_admin_roles.SingleOrDefault(r => r.roleName == roleName);
-                if (item == null) return HttpNotFound();
-                if (role == null) return new HttpStatusCodeResult(400);
-                string currentRole = ResolveAdminRole(db, item);
-                if (currentRole == "Super Admin" && role.roleName != "Super Admin" &&
-                    db.tbl_admins.Count(a => a.roleID.HasValue ? db.tbl_admin_roles.Any(r => r.roleID == a.roleID.Value && r.roleName == "Super Admin") : a.role == "Super Admin") <= 1)
-                    return new HttpStatusCodeResult(409, "The last Super Admin cannot be demoted.");
-                item.role = role.roleName; item.roleID = role.roleID; item.updatedAt = DateTime.UtcNow; db.SaveChanges();
-                return Json(new { message = "Administrator role updated." });
+                if (role == null) return JsonFailure(400, "Choose a valid administrator role.");
+                using (var tx = db.Database.BeginTransaction())
+                {
+                    db.Database.SqlQuery<int>("SELECT adminID FROM tbl_admins FOR UPDATE").ToList();
+                    var item = db.tbl_admins.SingleOrDefault(a => a.adminID == id);
+                    if (item == null) return HttpNotFound();
+                    string currentRole = ResolveAdminRole(db, item);
+                    int superAdminCount = db.tbl_admins.ToList().Count(a => ResolveAdminRole(db, a) == "Super Admin");
+                    if (currentRole == "Super Admin" && role.roleName != "Super Admin" && superAdminCount <= 1)
+                        return JsonFailure(409, "The last Super Admin cannot be demoted.");
+                    item.role = role.roleName; item.roleID = role.roleID; item.updatedAt = DateTime.UtcNow;
+                    db.SaveChanges(); tx.Commit();
+                    return Json(new { message = "Administrator role updated." });
+                }
             }
         }
 
@@ -715,25 +726,42 @@ namespace StageSync.Controllers
                 var performer = CurrentPerformer(db);
                 if (performer == null) return Denied();
                 if (input == null || input.stageID <= 0 || input.scheduleID <= 0 ||
-                    String.IsNullOrWhiteSpace(input.eventTitle) || input.eventTitle.Trim().Length > 150 || input.attendees < 1) return new HttpStatusCodeResult(400);
+                    String.IsNullOrWhiteSpace(input.eventTitle) || input.eventTitle.Trim().Length > 150 || input.attendees < 1)
+                    return JsonFailure(400, "Enter an event title, select a stage and schedule, and provide at least one attendee.");
                 DateTime philippinesNow = PhilippinesNow();
                 var schedule = db.tbl_stage_schedules.SingleOrDefault(s => s.scheduleID == input.scheduleID && s.stageID == input.stageID &&
                     (s.statusID.HasValue
                         ? db.tbl_schedule_statuses.Any(status => status.statusID == s.statusID.Value && status.statusName == "Available")
                         : s.status == "Available") &&
                     (s.scheduleDate > philippinesNow.Date || (s.scheduleDate == philippinesNow.Date && s.startTime > philippinesNow.TimeOfDay)));
-                if (schedule == null) return new HttpStatusCodeResult(409, "The selected schedule is unavailable or in the past.");
+                if (schedule == null) return JsonFailure(409, "The selected schedule is unavailable or in the past. Choose another time.");
                 var stage = db.tbl_stages.SingleOrDefault(s => s.stageID == schedule.stageID && (s.statusID.HasValue
                     ? db.tbl_stage_statuses.Any(status => status.statusID == s.statusID.Value && status.statusName == "Open")
                     : s.status == "Open"));
-                if (stage == null || input.attendees > stage.capacity) return new HttpStatusCodeResult(400, "Stage is unavailable or capacity was exceeded.");
-                var pending = db.tbl_booking_statuses.SingleOrDefault(s => s.statusName == "Pending");
-                if (pending == null) return new HttpStatusCodeResult(500, "Pending status is not configured.");
-                if (db.tbl_booking_requests.Any(b => b.scheduleID == schedule.scheduleID && (b.statusID.HasValue
-                    ? db.tbl_booking_statuses.Any(status => status.statusID == b.statusID.Value && status.statusName == "Pending")
-                    : b.status == "Pending"))) return new HttpStatusCodeResult(409, "This time already has a pending request.");
+                if (stage == null) return JsonFailure(409, "The selected stage is unavailable.");
+                if (input.attendees > stage.capacity) return JsonFailure(400, "Expected attendees exceed this stage's capacity.");
                 using (var tx = db.Database.BeginTransaction())
                 {
+                    db.Database.SqlQuery<int>("SELECT stageID FROM tbl_stages WHERE stageID = @p0 FOR UPDATE", schedule.stageID).FirstOrDefault();
+                    db.Entry(schedule).Reload();
+                    db.Entry(stage).Reload();
+                    DateTime currentPhilippinesTime = PhilippinesNow();
+                    bool stageIsOpen = stage.statusID.HasValue
+                        ? db.tbl_stage_statuses.Any(status => status.statusID == stage.statusID.Value && status.statusName == "Open")
+                        : stage.status == "Open";
+                    if (!stageIsOpen) return JsonFailure(409, "The selected stage is no longer available.");
+                    if (input.attendees > stage.capacity) return JsonFailure(400, "Expected attendees exceed this stage's capacity.");
+                    bool scheduleAvailable = schedule.statusID.HasValue
+                        ? db.tbl_schedule_statuses.Any(status => status.statusID == schedule.statusID.Value && status.statusName == "Available")
+                        : schedule.status == "Available";
+                    if (!scheduleAvailable || schedule.scheduleDate < currentPhilippinesTime.Date ||
+                        (schedule.scheduleDate == currentPhilippinesTime.Date && schedule.startTime <= currentPhilippinesTime.TimeOfDay))
+                        return JsonFailure(409, "The selected schedule is no longer available. Choose another time.");
+                    var pending = db.tbl_booking_statuses.SingleOrDefault(s => s.statusName == "Pending");
+                    if (pending == null) return JsonFailure(500, "Reservation status is temporarily unavailable.");
+                    if (db.tbl_booking_requests.Any(b => b.scheduleID == schedule.scheduleID && (b.statusID.HasValue
+                        ? db.tbl_booking_statuses.Any(status => status.statusID == b.statusID.Value && status.statusName == "Pending")
+                        : b.status == "Pending"))) return JsonFailure(409, "This schedule already has a pending reservation request.");
                     db.tbl_booking_requests.Add(new TblBookingRequestsModel { performerID = performer.performerID, scheduleID = schedule.scheduleID,
                         eventTitle = input.eventTitle.Trim(), attendees = input.attendees, totalAmount = decimal.Round((decimal)(schedule.endTime - schedule.startTime).TotalHours * stage.hourlyRate, 2),
                         status = pending.statusName, statusID = pending.statusID, createdAt = DateTime.UtcNow, updatedAt = DateTime.UtcNow });
@@ -751,6 +779,7 @@ namespace StageSync.Controllers
             public string email { get; set; }
             public string contactno { get; set; }
             public string password { get; set; }
+            public string confirmPassword { get; set; }
             public string performertype { get; set; }
         }
 
@@ -801,7 +830,7 @@ namespace StageSync.Controllers
                 if (admin == null) return Denied();
                 if (!CanManageAnnouncements(db, admin)) return Forbidden("Announcement management requires Admin or Super Admin.");
                 if (input == null || String.IsNullOrWhiteSpace(input.title) || input.title.Trim().Length > 100 ||
-                    (input.message != null && input.message.Length > 150)) return new HttpStatusCodeResult(400);
+                    (input.message != null && input.message.Length > 150)) return JsonFailure(400, "Enter a title up to 100 characters and a message up to 150 characters.");
                 TblAnnouncementsModel item;
                 if (input.announcementID == 0)
                 {
@@ -861,10 +890,10 @@ namespace StageSync.Controllers
             if (username.Length < 3 || username.Length > 20 || first.Length < 2 || first.Length > 50 ||
                 middle.Length > 50 || last.Length < 2 || last.Length > 50 || email.Length == 0 || email.Length > 100 ||
                 !new EmailAddressAttribute().IsValid(email) || !Regex.IsMatch(phone, "^09[0-9]{9}$") ||
-                password.Length < 8 || password.Length > 128 || string.IsNullOrWhiteSpace(input.performertype))
+                password.Length < 8 || password.Length > 128 || password != input.confirmPassword || string.IsNullOrWhiteSpace(input.performertype))
             {
                 Response.StatusCode = 400;
-                return Json(new { message = "Check the required fields, lengths, email, password and 11-digit mobile number beginning with 09." });
+                return Json(new { message = "Check required fields, field lengths, email, matching passwords, and the 11-digit mobile number beginning with 09." });
             }
             using (var db = new StageSyncContext())
             {

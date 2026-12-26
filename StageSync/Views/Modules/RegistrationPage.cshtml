@@ -36,23 +36,25 @@
                 <!-- Username and the prformer type -->
                 <div class="row">
                     <div class="input-field col s12 m6 stagesync-input">
-                        <input id="username" type="text" ng-model="user.username" maxlength="20" />
+                        <input id="username" type="text" ng-model="user.username" minlength="3" maxlength="20" required autocomplete="username" />
                         <label for="username">Username *</label>
                         <small>{{(user.username || '').length}} / 20</small>
                     </div>
                     <div class="input-field col s12 m6 stagesync-input">
-                        <select ng-model="user.performertype">
+                        <select ng-model="user.performertype" ng-disabled="performerTypeLoadState !== 'ready'" required>
                             <option value="" disabled selected>Select Type</option>
                             <option ng-repeat="type in performerTypes" value="{{type.typeName}}">{{type.typeName}}</option>
                         </select>
                         <label>Performer Type</label>
+                        <small ng-if="performerTypeLoadState === 'loading'">Loading performer types...</small>
+                        <small class="red-text" ng-if="performerTypeLoadState === 'empty' || performerTypeLoadState === 'error'">Performer types are unavailable. Refresh the page to try again.</small>
                     </div>
                 </div>
 
                 <!-- name -->
                 <div class="row">
                     <div class="input-field col s12 m4 stagesync-input">
-                        <input id="firstname" type="text" ng-model="user.firstname" maxlength="50" />
+                        <input id="firstname" type="text" ng-model="user.firstname" minlength="2" maxlength="50" required />
                         <label for="firstname">First Name *</label>
                         <small>{{(user.firstname || '').length}} / 50</small>
                     </div>
@@ -62,7 +64,7 @@
                         <small>{{(user.middlename || '').length}} / 50</small>
                     </div>
                     <div class="input-field col s12 m4 stagesync-input">
-                        <input id="lastname" type="text" ng-model="user.lastname" maxlength="50" />
+                        <input id="lastname" type="text" ng-model="user.lastname" minlength="2" maxlength="50" required />
                         <label for="lastname">Last Name *</label>
                         <small>{{(user.lastname || '').length}} / 50</small>
                     </div>
@@ -71,12 +73,12 @@
                 <!-- contact -->
                 <div class="row">
                     <div class="input-field col s12 m6 stagesync-input">
-                        <input id="email" type="email" ng-model="user.email" maxlength="100" />
+                        <input id="email" type="email" ng-model="user.email" maxlength="100" required autocomplete="email" />
                         <label for="email">Email Address *</label>
                         <small>{{(user.email || '').length}} / 100</small>
                     </div>
                     <div class="input-field col s12 m6 stagesync-input">
-                        <input id="contactno" type="text" ng-model="user.contactno" maxlength="11" minlength="11" inputmode="numeric" pattern="09[0-9]{9}" ng-change="sanitizeContact()" placeholder="09123456789" />
+                        <input id="contactno" type="text" ng-model="user.contactno" maxlength="11" minlength="11" inputmode="numeric" pattern="09[0-9]{9}" ng-change="sanitizeContact()" placeholder="09123456789" required autocomplete="tel-national" />
                         <label for="contactno">Contact Number *</label>
                         <small>{{(user.contactno || '').length}} / 11</small>
                     </div>
@@ -85,7 +87,7 @@
                 <!-- password -->
                 <div class="row">
                     <div class="input-field col s12 m6 stagesync-input" style="position: relative;">
-                        <input id="password" type="{{showPassword ? 'text' : 'password'}}" ng-model="user.password" maxlength="128" minlength="8" />
+                        <input id="password" type="{{showPassword ? 'text' : 'password'}}" ng-model="user.password" maxlength="128" minlength="8" required autocomplete="new-password" />
                         <label for="password">
                             Password * <span style="font-size: 0.75rem; color: #888; font-weight: normal; margin-left: 4px;">(at least 8 characters)</span>
                         </label>
@@ -96,7 +98,7 @@
                         </i>
                     </div>
                     <div class="input-field col s12 m6 stagesync-input" style="position: relative;">
-                        <input id="confirmPassword" type="{{showConfirmPassword ? 'text' : 'password'}}" ng-model="ConfirmPassword" maxlength="128" minlength="8" />
+                        <input id="confirmPassword" type="{{showConfirmPassword ? 'text' : 'password'}}" ng-model="ConfirmPassword" maxlength="128" minlength="8" required autocomplete="new-password" />
                         <label for="confirmPassword">Confirm Password *</label>
                         <i class="material-icons white-text"
                            ng-click="showConfirmPassword = !showConfirmPassword"
@@ -112,11 +114,11 @@
                         <i class="material-icons left">clear</i>
                         Clear
                     </button>
-                    <button type="button" class="btn waves-effect btn-lime" ng-click="registrationFunc()">
+                    <button type="button" class="btn waves-effect btn-lime" ng-click="registrationFunc()" ng-disabled="registering">
                         <i class="material-icons left">
                             {{isEditing ? 'save' : 'person_add'}}
                         </i>
-                        {{isEditing ? 'Update Account' : 'Register'}}
+                        {{registering ? 'Registering...' : (isEditing ? 'Update Account' : 'Register')}}
                     </button>
                 </div>
             </div>
